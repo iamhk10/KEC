@@ -1,0 +1,62 @@
+# KEC — Attendance Tracker
+
+A free, no-login, offline-first attendance tracker for **Katihar Engineering College, Katihar** students.
+Everything is stored on the device (browser storage). No server, no account, no tracking.
+
+## Features
+
+- **Timetable-based register** — mark Present / Absent / Cancelled per class, per day (swipe left/right to change day)
+- **Safe bunk & recovery calculator** — live data, manual mode, what-if, and a one-day **bunk planner**
+- **Semester projection** — set the semester end date and see how many of the remaining classes you can skip
+- **Your own subjects, timings and lunch** — per-subject colour, code, teacher, optional per-subject target
+- **Edge cases** — cancelled classes, holidays / break ranges, extra & makeup classes, substitute subject, duty / medical leave (counts as present or is excluded — your choice), lab / double periods (×2–×4), timetable edits never rewrite history, carry-over attendance from before you started using the app, orphaned records stay visible and clearable
+- **Backup & restore everything** — JSON download / share / copy-paste, import with *Replace* or *Merge*, CSV export, printable report
+- **Undo** for destructive actions, calendar view, streaks, trend chart, 5 accent styles
+- **Light** and **AMOLED** themes, serif typography only, animations (can be turned off; respects reduced-motion)
+- Installable PWA (works offline), About section with formulas and privacy notes
+
+## Formulas
+
+With attended = A, total = T, target = t % (integers):
+
+- Safe bunk = `floor((100·A − t·T) / t)`
+- Recovery (consecutive classes to attend) = `ceil((t·T − 100·A) / (100 − t))`
+- Percentages are truncated, never rounded up (74.96 % shows as 74.9 %, not 75 %)
+
+## Run
+
+It is a static site — no build step.
+
+```bash
+python3 -m http.server 8000     # then open http://localhost:8000
+```
+
+Deploy by pushing to GitHub and enabling **Pages** (branch `main`, folder `/`), or drop the folder on any static host.
+The service worker needs `https://` or `localhost`.
+
+## Test
+
+```bash
+node tests/core.test.js
+```
+
+## Structure
+
+```
+index.html            page shell
+css/style.css         design system (light + AMOLED, 5 accents)
+js/core.js            pure logic: data model, sanitising, stats, calculator, backup (unit-tested)
+js/ui.js              DOM helpers, icons, sheets, toasts, ring, sparkline
+js/views.js           screens: Today, Timetable, Stats, Calc, More, About
+js/main.js            state, persistence, routing, backup/import, PWA
+sw.js                 offline cache (bump VERSION on every release)
+manifest.webmanifest  install metadata
+icons/                app icons
+tests/core.test.js    logic tests
+```
+
+## Notes
+
+- Data lives in `localStorage` under `kec.db.v1`. Clearing site data erases it — take backups.
+- Unofficial student tool; not affiliated with the college or university. Official attendance is whatever the college records.
+- Licensed under Apache-2.0 (see `LICENSE`).
