@@ -119,6 +119,8 @@ data class DayPlan(
     val holiday: String,
     val note: String,
     val items: List<PlanItem>,
+    /** Sunday is always a weekly holiday: nothing can be marked or edited on it. */
+    val sunday: Boolean = false,
 )
 
 enum class AdviceState { NONE, SAFE, EDGE, LOW }

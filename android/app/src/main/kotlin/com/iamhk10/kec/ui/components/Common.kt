@@ -61,6 +61,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
@@ -150,9 +151,10 @@ fun KCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = KecTheme.c
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(22.dp)
     Column(
         modifier = modifier
+            .then(if (c.dark) Modifier else Modifier.shadow(3.dp, shape, ambientColor = c.ink.copy(alpha = 0.10f), spotColor = c.ink.copy(alpha = 0.10f)))
             .clip(shape)
             .background(if (inset) c.surface2 else c.surface)
             .border(BorderStroke(1.dp, if (accent != null) accent.copy(alpha = 0.5f) else c.line), shape)
@@ -403,7 +405,7 @@ fun DateField(label: String, date: LocalDate?, onChange: (LocalDate?) -> Unit, m
             Icon(KIcons.Cal, null, Modifier.size(18.dp), tint = c.acc)
             Spacer(Modifier.width(10.dp))
             Text(
-                date?.let { "${it.dayOfMonth} ${com.iamhk10.kec.ui.MONTHS[it.monthValue - 1]} ${it.year}" } ?: "Set nahi hai",
+                date?.let { "${it.dayOfMonth} ${com.iamhk10.kec.ui.MONTHS[it.monthValue - 1]} ${it.year}" } ?: "Not set",
                 style = MaterialTheme.typography.bodyLarge, color = if (date == null) c.ink3 else c.ink, modifier = Modifier.weight(1f),
             )
             if (allowClear && date != null) {
@@ -448,11 +450,14 @@ fun Ring(
     modifier: Modifier = Modifier,
     caption: String? = null,
     numberSize: Int = 22,
+    track: Color? = null,
+    fill: Color? = null,
+    textColor: Color? = null,
 ) {
     val c = KecTheme.c
     val goal = (pct ?: 0.0).toFloat().coerceIn(0f, 100f)
     val anim by animateFloatAsState(goal, animSpec(900), label = "ring")
-    val color = when {
+    val color = fill ?: when {
         pct == null -> c.line2
         pct >= target -> c.ok
         pct >= target - 5 -> c.warn
@@ -463,7 +468,7 @@ fun Ring(
             val sw = stroke.toPx()
             val tl = Offset(sw / 2, sw / 2)
             val sz = Size(this.size.width - sw, this.size.height - sw)
-            drawArc(c.line, -90f, 360f, false, tl, sz, style = Stroke(sw, cap = StrokeCap.Round))
+            drawArc(track ?: c.line, -90f, 360f, false, tl, sz, style = Stroke(sw, cap = StrokeCap.Round))
             if (anim > 0f) drawArc(color, -90f, 360f * anim / 100f, false, tl, sz, style = Stroke(sw, cap = StrokeCap.Round))
             // target tick
             val ang = Math.toRadians(target * 3.6 - 90.0)
@@ -473,7 +478,7 @@ fun Ring(
             val r1 = r - sw / 2 - 2.dp.toPx()
             val r2 = r + sw / 2 + 2.dp.toPx()
             drawLine(
-                c.ink.copy(alpha = 0.55f),
+                (textColor ?: c.ink).copy(alpha = 0.55f),
                 Offset(cx + (r1 * cos(ang)).toFloat(), cy + (r1 * sin(ang)).toFloat()),
                 Offset(cx + (r2 * cos(ang)).toFloat(), cy + (r2 * sin(ang)).toFloat()),
                 strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round,
@@ -481,8 +486,8 @@ fun Ring(
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             val txt = if (pct == null) "—" else if (abs(anim - goal) < 0.0005f) Core.fmtPct(pct) else Core.fmtPct(anim.toDouble())
-            Text(txt, style = MaterialTheme.typography.titleLarge.copy(fontSize = numberSize.sp, lineHeight = (numberSize + 4).sp, fontWeight = FontWeight.Bold), color = c.ink, maxLines = 1)
-            if (caption != null) Text(caption, style = MaterialTheme.typography.bodySmall, color = c.ink3, maxLines = 1)
+            Text(txt, style = MaterialTheme.typography.titleLarge.copy(fontSize = numberSize.sp, lineHeight = (numberSize + 4).sp, fontWeight = FontWeight.Bold), color = textColor ?: c.ink, maxLines = 1)
+            if (caption != null) Text(caption, style = MaterialTheme.typography.bodySmall, color = (textColor ?: c.ink3).copy(alpha = if (textColor != null) 0.7f else 1f), maxLines = 1)
         }
     }
 }

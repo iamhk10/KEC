@@ -102,23 +102,23 @@ private fun ClassMenuSheet(vm: KecViewModel, sh: Sheet.ClassMenu, dismiss: () ->
             dateMid(sh.date) + (item.start?.let { " · " + com.iamhk10.kec.ui.timeRange(it, item.end, h24) } ?: "") + if (item.w > 1) " · ×${item.w}" else "",
             style = MaterialTheme.typography.bodySmall, color = KecTheme.c.ink3,
         )
-        MenuItem(KIcons.Check, "Present", "Class attend ki", { mark(Status.P, close) }, Tone.OK, item.st == Status.P)
-        MenuItem(KIcons.X, "Absent", "Class miss hui", { mark(Status.A, close) }, Tone.BAD, item.st == Status.A)
-        MenuItem(KIcons.Ban, "Cancelled", "Class hui hi nahi — count nahi hogi", { mark(Status.C, close) }, Tone.NEUTRAL, item.st == Status.C)
-        MenuItem(KIcons.Duty, "Duty / medical leave", if (vm.db.settings.dutyCounts) "Present jaisa count hoga" else "Count nahi hoga", { mark(Status.D, close) }, Tone.DUTY, item.st == Status.D)
-        MenuItem(KIcons.Swap, "Dusra subject (substitute)", "Is slot mein koi aur subject hua", { vm.sheet = Sheet.Swap(sh.date, item) })
-        if (item.kind == ItemKind.EXTRA) MenuItem(KIcons.Trash, "Extra class hatao", null, { mark(null, close) }, Tone.BAD)
-        else if (item.st != null || item.swapped) MenuItem(KIcons.Reset, "Mark hatao", "Wapas unmarked", { mark(null, close) }, Tone.NEUTRAL)
+        MenuItem(KIcons.Check, "Present", "You attended", { mark(Status.P, close) }, Tone.OK, item.st == Status.P)
+        MenuItem(KIcons.X, "Absent", "You missed it", { mark(Status.A, close) }, Tone.BAD, item.st == Status.A)
+        MenuItem(KIcons.Ban, "Cancelled", "The class didn't happen \u2014 not counted", { mark(Status.C, close) }, Tone.NEUTRAL, item.st == Status.C)
+        MenuItem(KIcons.Duty, "Duty / medical leave", if (vm.db.settings.dutyCounts) "Counts as present" else "Not counted", { mark(Status.D, close) }, Tone.DUTY, item.st == Status.D)
+        MenuItem(KIcons.Swap, "Different subject (substitute)", "Another subject took this slot", { vm.sheet = Sheet.Swap(sh.date, item) })
+        if (item.kind == ItemKind.EXTRA) MenuItem(KIcons.Trash, "Remove extra class", null, { mark(null, close) }, Tone.BAD)
+        else if (item.st != null || item.swapped) MenuItem(KIcons.Reset, "Clear mark", "Back to unmarked", { mark(null, close) }, Tone.NEUTRAL)
     }
 }
 
 @Composable
 private fun SwapSheet(vm: KecViewModel, sh: Sheet.Swap, dismiss: () -> Unit) {
-    KSheet("Kaun sa subject hua?", dismiss) { close ->
-        Text("Original: " + (vm.db.subject(sh.item.origSid)?.name ?: "—"), style = MaterialTheme.typography.bodySmall, color = KecTheme.c.ink3)
+    KSheet("Which subject was it?", dismiss) { close ->
+        Text("Scheduled: " + (vm.db.subject(sh.item.origSid)?.name ?: "—"), style = MaterialTheme.typography.bodySmall, color = KecTheme.c.ink3)
         SubjectPicker(vm.db.subjects, sh.item.sid) { id ->
             vm.commit(Core.swapSlot(vm.db, sh.date, sh.item, id))
-            vm.toastUndo("Subject badal gaya")
+            vm.toastUndo("Subject changed")
             close()
         }
     }
@@ -133,25 +133,25 @@ private fun ExtraSheet(vm: KecViewModel, date: LocalDate, dismiss: () -> Unit) {
     var timed by remember { mutableStateOf(false) }
     var start by remember { mutableStateOf(16 * 60) }
     var end by remember { mutableStateOf(17 * 60) }
-    KSheet("Extra class — " + dateShort(date), dismiss, footer = { close ->
+    KSheet("Extra class \u2014 " + dateShort(date), dismiss, footer = { close ->
         KButton("Cancel", close, Modifier.weight(1f), BtnKind.GHOST)
         KButton("Add", {
             val id = sid
             if (id != null && (!timed || end > start)) {
                 vm.commit(Core.addExtra(vm.db, date, id, st, w, if (timed) start else null, if (timed) end else null))
-                vm.toastUndo("Extra class add ho gayi")
+                vm.toastUndo("Extra class added")
                 close()
-            } else vm.toast("End time start se baad ka hona chahiye")
+            } else vm.toast("End time must be after the start time")
         }, Modifier.weight(1f), BtnKind.PRIMARY, enabled = sid != null)
     }) {
-        Text("Timetable ke bahar ki class (makeup / extra). Attendance mein count hogi.", style = MaterialTheme.typography.bodySmall, color = KecTheme.c.ink3)
+        Text("A class outside your timetable (makeup or extra). It counts towards attendance.", style = MaterialTheme.typography.bodySmall, color = KecTheme.c.ink3)
         SubjectPicker(db.subjects, sid) { sid = it }
         SegmentedControl(listOf("Present", "Absent"), if (st == Status.P) 0 else 1, { st = if (it == 0) Status.P else Status.A })
-        RowField("Kitni classes count", "Lab / double period = 2") { Stepper(w, 1, 6, { w = it }) }
-        SwitchRow("Time bhi daalo", "Order sahi dikhane ke liye", timed) { timed = it }
+        RowField("Classes it counts as", "Lab or double period = 2") { Stepper(w, 1, 6, { w = it }) }
+        SwitchRow("Add a time", "Keeps the day in the right order", timed) { timed = it }
         if (timed) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            TimeField("Shuru", start, db.settings.h24, { start = it; if (end <= it) end = minOf(it + 60, 1439) }, Modifier.weight(1f))
-            TimeField("Khatam", end, db.settings.h24, { end = it }, Modifier.weight(1f))
+            TimeField("Starts", start, db.settings.h24, { start = it; if (end <= it) end = minOf(it + 60, 1439) }, Modifier.weight(1f))
+            TimeField("Ends", end, db.settings.h24, { end = it }, Modifier.weight(1f))
         }
     }
 }
@@ -167,28 +167,28 @@ private fun HolidaySheet(vm: KecViewModel, date: LocalDate, dismiss: () -> Unit)
     var to by remember { mutableStateOf(date) }
     var onlyWorking by remember { mutableStateOf(true) }
     KSheet("Holiday", dismiss, footer = { close ->
-        if (existing.isNotEmpty()) KButton("Hatao", {
-            vm.edit { Core.setHoliday(it, date, "") }; vm.toastUndo("Holiday hata di"); close()
+        if (existing.isNotEmpty()) KButton("Remove", {
+            vm.edit { Core.setHoliday(it, date, "") }; vm.toastUndo("Holiday removed"); close()
         }, Modifier.weight(1f), BtnKind.DANGER_OUTLINE)
         KButton("Save", {
-            if (to.isBefore(from)) vm.toast("End date start se pehle nahi ho sakti") else {
+            if (to.isBefore(from)) vm.toast("The end date can't be before the start date") else {
                 val (next, n) = Core.holidayRange(vm.db, from, to, name, onlyWorking)
                 vm.commit(next)
-                vm.toastUndo(if (n == 0) "Koi college ka din nahi mila" else plural(n, "din", "din") + " holiday")
+                vm.toastUndo(if (n == 0) "No college days in that range" else plural(n, "day") + " marked as holiday")
                 close()
             }
         }, Modifier.weight(1f), BtnKind.PRIMARY)
     }) {
-        Text("Holiday ke din class count nahi hoti aur timetable chhup jata hai.", style = MaterialTheme.typography.bodySmall, color = KecTheme.c.ink3)
-        KTextField(name, { name = it.take(60) }, "Naam")
+        Text("Classes on a holiday aren't counted and the timetable is hidden. Sundays are always holidays.", style = MaterialTheme.typography.bodySmall, color = KecTheme.c.ink3)
+        KTextField(name, { name = it.take(60) }, "Name")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("Diwali", "Chhath", "Holi", "Eid", "Dussehra", "Exam", "Strike").forEach { p -> PickPill(p, name == p, { name = p }) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            DateField("Se", from, { v -> if (v != null) { from = v; if (to.isBefore(v)) to = v } }, Modifier.weight(1f))
-            DateField("Tak", to, { v -> if (v != null) to = v }, Modifier.weight(1f), min = from)
+            DateField("From", from, { v -> if (v != null) { from = v; if (to.isBefore(v)) to = v } }, Modifier.weight(1f))
+            DateField("To", to, { v -> if (v != null) to = v }, Modifier.weight(1f), min = from)
         }
-        SwitchRow("Sirf college ke din", "Off din (jaise Sunday) skip honge", onlyWorking) { onlyWorking = it }
+        SwitchRow("College days only", "Days that are already off are skipped", onlyWorking) { onlyWorking = it }
     }
 }
 
@@ -220,24 +220,24 @@ private fun SubjectDetailSheet(vm: KecViewModel, id: String, today: LocalDate, d
                     KChip("${st.p} P", Tone.OK); KChip("${st.a} A", Tone.BAD)
                     if (st.c > 0) KChip("${st.c} C"); if (st.d > 0) KChip("${st.d} D", Tone.DUTY)
                 }
-                Text("Target ${st.target}%" + if (s.target == null) " (global)" else " (is subject ka)", style = MaterialTheme.typography.bodySmall, color = c.ink3)
+                Text("Target ${st.target}%" + if (s.target == null) " (default)" else " (this subject)", style = MaterialTheme.typography.bodySmall, color = c.ink3)
             }
         }
-        if (s.baseTot > 0) Text("Pehle se: ${s.baseAtt}/${s.baseTot} classes (app se pehle ki)", style = MaterialTheme.typography.bodySmall, color = c.ink3)
+        if (s.baseTot > 0) Text("Carried over: ${s.baseAtt}/${s.baseTot} classes from before using the app", style = MaterialTheme.typography.bodySmall, color = c.ink3)
         if (hist.size >= 2) {
             SectionTitle("Trend")
             Sparkline(hist.map { it.pct }, st.target)
         }
         val proj = Core.projection(db, id, today)
         if (proj != null && proj.rem > 0) {
-            SectionTitle("Semester end tak")
+            SectionTitle("Until semester end")
             Text(
-                "${proj.rem} classes baaki · " + if (proj.reachable) "max ${proj.canMiss} chhod sakte ho, ${proj.mustAttend} attend karni hongi." else "target ab possible nahi.",
+                "${proj.rem} classes left \u00b7 " + if (proj.reachable) "skip at most ${proj.canMiss}, attend ${proj.mustAttend}." else "target is out of reach.",
                 style = MaterialTheme.typography.bodyMedium, color = c.ink2,
             )
         }
         if (marks.isNotEmpty()) {
-            SectionTitle("Haal ki marks")
+            SectionTitle("Recent marks")
             marks.forEach { (d, m) ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(dateLong(d), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = c.ink2)
@@ -260,34 +260,34 @@ private fun SubjectEditSheet(vm: KecViewModel, id: String?, dismiss: () -> Unit)
     var target by remember { mutableStateOf(old?.target ?: db.settings.target) }
     var baseTot by remember { mutableStateOf(old?.baseTot ?: 0) }
     var baseAtt by remember { mutableStateOf(old?.baseAtt ?: 0) }
-    KSheet(if (old == null) "Naya subject" else "Subject edit", dismiss, footer = { close ->
+    KSheet(if (old == null) "New subject" else "Edit subject", dismiss, footer = { close ->
         if (old != null) KButton("Delete", {
-            vm.ask(ConfirmRequest("${old.name} delete karein?", "Iske timetable slots aur saari attendance marks bhi hat jayengi.", "Delete", true) {
-                vm.commit(Core.deleteSubject(vm.db, old.id)); vm.toastUndo("Subject delete ho gaya"); close()
+            vm.ask(ConfirmRequest("Delete ${old.name}?", "Its timetable slots and all its attendance marks will be removed too.", "Delete", true) {
+                vm.commit(Core.deleteSubject(vm.db, old.id)); vm.toastUndo("Subject deleted"); close()
             })
         }, Modifier.weight(1f), BtnKind.DANGER_OUTLINE)
         KButton("Save", {
-            if (name.isBlank()) vm.toast("Subject ka naam likho") else {
+            if (name.isBlank()) vm.toast("Enter a subject name") else {
                 val draft = Subject(old?.id ?: "", name, code, teacher, color, if (ownTarget) target else null, baseAtt.coerceAtMost(baseTot), baseTot)
                 if (old == null) {
                     val (next, added) = Core.addSubject(vm.db, draft)
-                    if (added == null) vm.toast("Subject add nahi ho paya (limit ya naam)") else { vm.commit(next); vm.toast("Subject add ho gaya"); close() }
+                    if (added == null) vm.toast("Couldn't add the subject (limit reached or name missing)") else { vm.commit(next); vm.toast("Subject added"); close() }
                 } else { vm.commit(Core.updateSubject(vm.db, draft)); close() }
             }
         }, Modifier.weight(1f), BtnKind.PRIMARY)
     }) {
-        KTextField(name, { name = it.take(50) }, "Subject ka naam", placeholder = "jaise Power Systems")
+        KTextField(name, { name = it.take(50) }, "Subject name", placeholder = "e.g. Power Systems")
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             KTextField(code, { code = it.take(14) }, "Code", Modifier.weight(1f), placeholder = "EE301")
             KTextField(teacher, { teacher = it.take(40) }, "Teacher", Modifier.weight(1f))
         }
-        Text("RANG", style = MaterialTheme.typography.labelSmall, color = KecTheme.c.ink2)
+        Text("COLOUR", style = MaterialTheme.typography.labelSmall, color = KecTheme.c.ink2)
         ColorSwatches(Core.SUBJECT_COLORS, color) { color = it }
-        SwitchRow("Alag target", "Is subject ke liye global target se alag", ownTarget) { ownTarget = it }
+        SwitchRow("Custom target", "Use a different target for this subject", ownTarget) { ownTarget = it }
         if (ownTarget) RowField("Target", null) { Stepper(target, 1, 100, { target = it }, unit = "%") }
-        Text("APP SE PEHLE KI ATTENDANCE (optional)", style = MaterialTheme.typography.labelSmall, color = KecTheme.c.ink2)
-        RowField("Ab tak total classes", "Semester mein jitni ho chuki") { Stepper(baseTot, 0, 999, { baseTot = it; if (baseAtt > it) baseAtt = it }) }
-        RowField("Unme se attend ki", null) { Stepper(baseAtt, 0, baseTot, { baseAtt = it }) }
+        Text("ATTENDANCE BEFORE USING THE APP (optional)", style = MaterialTheme.typography.labelSmall, color = KecTheme.c.ink2)
+        RowField("Classes held so far", "Total held this semester before today") { Stepper(baseTot, 0, 999, { baseTot = it; if (baseAtt > it) baseAtt = it }) }
+        RowField("Of those, attended", null) { Stepper(baseAtt, 0, baseTot, { baseAtt = it }) }
     }
 }
 
@@ -304,9 +304,9 @@ private fun EntryEditSheet(vm: KecViewModel, day: Int, id: String?, dismiss: () 
     var room by remember { mutableStateOf(old?.room ?: "") }
     var w by remember { mutableStateOf(old?.w ?: 1) }
     val v = Core.validateEntry(db, day, start, end, old?.id)
-    KSheet((if (old == null) "Class add — " else "Class edit — ") + Core.DAY_NAMES[day], dismiss, footer = { close ->
+    KSheet((if (old == null) "Add class \u2014 " else "Edit class \u2014 ") + Core.DAY_NAMES[day], dismiss, footer = { close ->
         if (old != null) KButton("Delete", {
-            vm.commit(Core.deleteEntry(vm.db, day, old.id)); vm.toastUndo("Slot hata diya"); close()
+            vm.commit(Core.deleteEntry(vm.db, day, old.id)); vm.toastUndo("Slot removed"); close()
         }, Modifier.weight(1f), BtnKind.DANGER_OUTLINE)
         KButton("Save", {
             val s = sid
@@ -319,13 +319,13 @@ private fun EntryEditSheet(vm: KecViewModel, day: Int, id: String?, dismiss: () 
         Text("SUBJECT", style = MaterialTheme.typography.labelSmall, color = KecTheme.c.ink2)
         SubjectPicker(db.subjects, sid) { sid = it }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            TimeField("Shuru", start, db.settings.h24, { start = it; if (end <= it) end = minOf(it + db.settings.periodLen, 1439) }, Modifier.weight(1f))
-            TimeField("Khatam", end, db.settings.h24, { end = it }, Modifier.weight(1f))
+            TimeField("Starts", start, db.settings.h24, { start = it; if (end <= it) end = minOf(it + db.settings.periodLen, 1439) }, Modifier.weight(1f))
+            TimeField("Ends", end, db.settings.h24, { end = it }, Modifier.weight(1f))
         }
         KTextField(room, { room = it.take(20) }, "Room (optional)")
-        RowField("Kitni class count hogi", "Lab / double period = 2") { Stepper(w, 1, 6, { w = it }) }
+        RowField("Classes it counts as", "Lab or double period = 2") { Stepper(w, 1, 6, { w = it }) }
         if (v.error != null) Banner(v.error, null, KIcons.Alert, Tone.BAD)
-        else if (v.warnings.isNotEmpty()) Banner("Dhyan do", v.warnings.joinToString("\n"), KIcons.Alert, Tone.WARN)
+        else if (v.warnings.isNotEmpty()) Banner("Heads up", v.warnings.joinToString("\n"), KIcons.Alert, Tone.WARN)
     }
 }
 
@@ -333,19 +333,19 @@ private fun EntryEditSheet(vm: KecViewModel, day: Int, id: String?, dismiss: () 
 private fun CopyDaySheet(vm: KecViewModel, from: Int, dismiss: () -> Unit) {
     val days = vm.db.settings.days.sortedBy { if (it == 0) 7 else it }.filter { it != from }
     var picked by remember { mutableStateOf(setOf<Int>()) }
-    KSheet(Core.DAY_NAMES[from] + " ka timetable copy", dismiss, footer = { close ->
+    KSheet("Copy " + Core.DAY_NAMES[from] + "'s timetable", dismiss, footer = { close ->
         KButton("Cancel", close, Modifier.weight(1f), BtnKind.GHOST)
-        KButton("Copy karo", {
+        KButton("Copy", {
             var db = vm.db
             picked.forEach { db = Core.copyDay(db, from, it) }
-            vm.commit(db); vm.toastUndo("${plural(picked.size, "din", "din")} mein copy ho gaya"); close()
+            vm.commit(db); vm.toastUndo("Copied to ${plural(picked.size, "day")}"); close()
         }, Modifier.weight(1f), BtnKind.PRIMARY, enabled = picked.isNotEmpty())
     }) {
-        Text("Chune hue dino ka purana timetable replace ho jayega.", style = MaterialTheme.typography.bodySmall, color = KecTheme.c.warn)
+        Text("The timetable of every day you pick will be replaced.", style = MaterialTheme.typography.bodySmall, color = KecTheme.c.warn)
         days.forEach { d ->
             val n = vm.db.timetable[d].orEmpty().size
             Row(Modifier.fillMaxWidth()) {
-                PickPill(Core.DAY_NAMES[d] + if (n > 0) " · $n slots" else " · khaali", d in picked, { picked = if (d in picked) picked - d else picked + d }, modifier = Modifier.fillMaxWidth())
+                PickPill(Core.DAY_NAMES[d] + if (n > 0) " \u00b7 $n slots" else " \u00b7 empty", d in picked, { picked = if (d in picked) picked - d else picked + d }, modifier = Modifier.fillMaxWidth())
             }
         }
     }
@@ -359,34 +359,34 @@ private fun ImportPreviewSheet(vm: KecViewModel, r: ImportResult, dismiss: () ->
     val inc = r.db
     val n = r.counts
     if (inc == null || n == null) { dismiss(); return }
-    KSheet("Backup mila", dismiss, footer = { close ->
-        KButton("Merge", { vm.commit(Core.merge(vm.db, inc)); vm.toastUndo("Backup merge ho gaya"); close() }, Modifier.weight(1f), BtnKind.OUTLINE)
-        KButton("Replace", { vm.replaceAll(inc); vm.toastUndo("Backup restore ho gaya"); close() }, Modifier.weight(1f), BtnKind.PRIMARY)
+    KSheet("Backup found", dismiss, footer = { close ->
+        KButton("Merge", { vm.commit(Core.merge(vm.db, inc)); vm.toastUndo("Backup merged"); close() }, Modifier.weight(1f), BtnKind.OUTLINE)
+        KButton("Replace", { vm.replaceAll(inc); vm.toastUndo("Backup restored"); close() }, Modifier.weight(1f), BtnKind.PRIMARY)
     }) {
-        if (r.newer) Banner("Naye version ka backup", "Kuch cheezein samajh nahi aa sakti; baaki import ho jayega.", KIcons.Alert, Tone.WARN)
+        if (r.newer) Banner("Backup from a newer version", "Some details may be ignored; the rest will import.", KIcons.Alert, Tone.WARN)
         KCard(Modifier.fillMaxWidth(), inset = true) {
-            listOf("Subjects" to n.subjects, "Timetable slots" to n.entries, "Din ka record" to n.days, "Marks" to n.marks).forEach { (k, v) ->
+            listOf("Subjects" to n.subjects, "Timetable slots" to n.entries, "Days recorded" to n.days, "Marks" to n.marks).forEach { (k, v) ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
                     Text(k, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = c.ink2)
                     Text("$v", style = MaterialTheme.typography.titleSmall, color = c.ink)
                 }
             }
         }
-        Text("Replace: abhi ka sab data is backup se badal jayega (undo mil jayega).\nMerge: dono mil jayenge, same cheez pe backup wali jeetegi; settings waise hi rahengi.", style = MaterialTheme.typography.bodySmall, color = c.ink3)
+        Text("Replace: everything you have now is swapped for this backup (undo is available).\nMerge: both are combined; where they overlap the backup wins and your settings stay as they are.", style = MaterialTheme.typography.bodySmall, color = c.ink3)
     }
 }
 
 @Composable
 private fun PasteSheet(vm: KecViewModel, dismiss: () -> Unit) {
     var text by remember { mutableStateOf("") }
-    KSheet("Backup paste karo", dismiss, footer = { close ->
+    KSheet("Paste a backup", dismiss, footer = { close ->
         KButton("Cancel", close, Modifier.weight(1f), BtnKind.GHOST)
-        KButton("Check karo", {
+        KButton("Check", {
             val r = Backup.parseImport(text)
-            if (r.ok) vm.sheet = Sheet.ImportPreview(r) else vm.toast(r.error ?: "Ye KEC backup nahi lagta")
+            if (r.ok) vm.sheet = Sheet.ImportPreview(r) else vm.toast(r.error ?: "That doesn't look like a KEC backup")
         }, Modifier.weight(1f), BtnKind.PRIMARY, enabled = text.isNotBlank())
     }) {
-        Text("Pehle copy kiya hua backup text yahan paste karo.", style = MaterialTheme.typography.bodySmall, color = KecTheme.c.ink3)
+        Text("Paste the backup text you copied earlier.", style = MaterialTheme.typography.bodySmall, color = KecTheme.c.ink3)
         KTextField(text, { text = it }, "Backup text", singleLine = false, minLines = 6)
     }
 }
@@ -401,23 +401,24 @@ private fun AboutSheet(dismiss: () -> Unit) {
             }
             Spacer(Modifier.height(10.dp))
             Text("KEC", style = MaterialTheme.typography.headlineLarge, color = c.ink)
-            Text("Version 2.0 · Katihar Engineering College", style = MaterialTheme.typography.bodySmall, color = c.ink3)
+            Text("Version 2.0 \u00b7 Katihar Engineering College", style = MaterialTheme.typography.bodySmall, color = c.ink3)
         }
         Text(
-            "KEC ek personal attendance tracker hai, Katihar Engineering College, Katihar ke students ke liye. Timetable ke hisaab se roz ki classes mark karo aur turant dekho ki kitni bunk safe hai ya attendance recover karne ke liye kitni classes chahiye.",
+            "KEC is a personal attendance tracker for students of Katihar Engineering College, Katihar. Mark each day's classes from your timetable and instantly see how many you can safely skip, or how many you need to attend to recover.",
             style = MaterialTheme.typography.bodyMedium, color = c.ink2, textAlign = TextAlign.Center,
         )
         KCard(Modifier.fillMaxWidth(), inset = true) {
             listOf(
-                "Login nahi, internet permission nahi — data sirf tumhare phone mein",
-                "Swipe karke Present / Absent mark karo",
-                "Safe bunk aur recovery calculator, semester projection",
-                "Duty leave, substitute class, extra class, holidays",
-                "Reminders aur home-screen widget",
-                "Poora backup — website ke saath compatible",
+                "No login and no internet permission \u2014 your data never leaves the phone",
+                "Swipe a class to mark Present or Absent",
+                "Safe-skip and recovery calculator with semester projection",
+                "Duty leave, substitute classes, extra classes and holidays",
+                "Sundays are always weekly holidays",
+                "Reminders and a home-screen widget",
+                "Full backup, compatible with the KEC website",
             ).forEach { Text("•  $it", style = MaterialTheme.typography.bodySmall, color = c.ink2, modifier = Modifier.padding(vertical = 2.dp)) }
         }
-        Text("Banaya: Himanshu Kumar Sah (EEE, KEC) · github.com/iamhk10/KEC", style = MaterialTheme.typography.bodySmall, color = c.ink3, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        KButton("Theek hai", close, Modifier.fillMaxWidth(), BtnKind.TONAL)
+        Text("Made by Himanshu Kumar Sah (EEE, KEC) \u00b7 github.com/iamhk10/KEC", style = MaterialTheme.typography.bodySmall, color = c.ink3, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        KButton("Done", close, Modifier.fillMaxWidth(), BtnKind.TONAL)
     }
 }

@@ -71,23 +71,23 @@ fun MoreScreen(vm: KecViewModel, today: LocalDate) {
 
     val exportJson = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
-            if (writeText(ctx, uri, Backup.export(vm.db))) { vm.markBackedUp(); vm.toast("Backup save ho gaya") } else vm.toast("Backup save nahi ho paya")
+            if (writeText(ctx, uri, Backup.export(vm.db))) { vm.markBackedUp(); vm.toast("Backup saved") } else vm.toast("Couldn't save the backup")
         }
     }
     val exportCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
-        if (uri != null) vm.toast(if (writeText(ctx, uri, Core.toCSV(vm.db))) "CSV save ho gayi" else "CSV save nahi ho payi")
+        if (uri != null) vm.toast(if (writeText(ctx, uri, Core.toCSV(vm.db))) "CSV saved" else "Couldn't save the CSV")
     }
     val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             val text = readText(ctx, uri)
-            if (text == null) vm.toast("File padh nahi paya") else {
+            if (text == null) vm.toast("Couldn't read that file") else {
                 val r = Backup.parseImport(text)
-                if (r.ok) vm.sheet = Sheet.ImportPreview(r) else vm.toast(r.error ?: "Ye KEC backup nahi lagta")
+                if (r.ok) vm.sheet = Sheet.ImportPreview(r) else vm.toast(r.error ?: "That doesn't look like a KEC backup")
             }
         }
     }
     val askNotif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (!granted) vm.toast("Notification permission nahi mili — phone Settings se allow karo")
+        if (!granted) vm.toast("Notification permission denied \u2014 allow it in your phone settings")
     }
     fun ensureNotifPermission() {
         if (Build.VERSION.SDK_INT >= 33) askNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -101,10 +101,10 @@ fun MoreScreen(vm: KecViewModel, today: LocalDate) {
         item { ScreenHeader(vm, "More", "Settings & backup") }
 
         item { Section("Profile") {
-            KTextField(s.name, { v -> vm.setSettings { it.copy(name = v.take(40)) } }, "Tumhara naam (optional)")
+            KTextField(s.name, { v -> vm.setSettings { it.copy(name = v.take(40)) } }, "Your name (optional)")
         } }
 
-        item { Section("Look & feel") {
+        item { Section("Appearance") {
             SegmentedControl(
                 listOf("Light", "AMOLED"), if (s.theme == ThemeMode.LIGHT) 0 else 1,
                 { i -> vm.setSettings { it.copy(theme = if (i == 0) ThemeMode.LIGHT else ThemeMode.AMOLED) } },
@@ -124,72 +124,72 @@ fun MoreScreen(vm: KecViewModel, today: LocalDate) {
                     ) { if (on) Icon(KIcons.Check, null, Modifier.size(18.dp), tint = c.onAcc) }
                 }
             }
-            SwitchRow("Animations", "Ring, sheet aur card ki movement", s.anim) { v -> vm.setSettings { it.copy(anim = v) } }
-            SwitchRow("Haptics", "Mark karte waqt halka vibration", s.haptics) { v -> vm.setSettings { it.copy(haptics = v) } }
-            SwitchRow("24-ghante ka time", "13:30 jaisa format", s.h24) { v -> vm.setSettings { it.copy(h24 = v) } }
+            SwitchRow("Animations", "Ring, sheet and card motion", s.anim) { v -> vm.setSettings { it.copy(anim = v) } }
+            SwitchRow("Haptics", "A light tap when you mark a class", s.haptics) { v -> vm.setSettings { it.copy(haptics = v) } }
+            SwitchRow("24-hour time", "Show 13:30 instead of 1:30 PM", s.h24) { v -> vm.setSettings { it.copy(h24 = v) } }
         } }
 
         item { Section("Attendance rules") {
-            RowField("Target attendance", "BEU/College ka minimum — default 75%") {
+            RowField("Target attendance", "Your required minimum \u2014 75% by default") {
                 Stepper(s.target, 1, 100, { v -> vm.setSettings { it.copy(target = v) } }, unit = "%")
             }
-            SwitchRow("Duty leave count ho", "ON: Duty/Medical leave present jaisa ginta hai", s.dutyCounts) { v -> vm.setSettings { it.copy(dutyCounts = v) } }
+            SwitchRow("Duty leave counts as present", "On: duty / medical leave counts like a present class", s.dutyCounts) { v -> vm.setSettings { it.copy(dutyCounts = v) } }
             Spacer(Modifier.height(6.dp))
-            Text("COLLEGE KE DIN", style = MaterialTheme.typography.labelSmall, color = c.ink2)
+            Text("COLLEGE DAYS (Sunday is always a holiday)", style = MaterialTheme.typography.labelSmall, color = c.ink2)
             Spacer(Modifier.height(8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(1, 2, 3, 4, 5, 6, 0).forEach { d ->
+                listOf(1, 2, 3, 4, 5, 6).forEach { d ->
                     val on = d in s.days
                     PickPill(Core.DAY_SHORT[d], on, {
                         val next = if (on) s.days - d else (s.days + d).sorted()
-                        if (next.isEmpty()) vm.toast("Kam se kam ek din chahiye") else vm.setSettings { it.copy(days = next) }
+                        if (next.isEmpty()) vm.toast("Keep at least one college day") else vm.setSettings { it.copy(days = next) }
                     })
                 }
             }
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                DateField("Semester start", s.semStart, { v -> vm.setSettings { it.copy(semStart = v) } }, Modifier.weight(1f), allowClear = true)
-                DateField("Semester end", s.semEnd, { v -> vm.setSettings { it.copy(semEnd = v) } }, Modifier.weight(1f), allowClear = true, min = s.semStart)
+                DateField("Semester starts", s.semStart, { v -> vm.setSettings { it.copy(semStart = v) } }, Modifier.weight(1f), allowClear = true)
+                DateField("Semester ends", s.semEnd, { v -> vm.setSettings { it.copy(semEnd = v) } }, Modifier.weight(1f), allowClear = true, min = s.semStart)
             }
         } }
 
         item { Section("Reminders") {
-            SwitchRow("Roz attendance yaad dilao", "Din ke end mein “aaj ki classes mark karo”", s.remindDaily) { v ->
+            SwitchRow("Daily attendance reminder", "A nudge to mark today's classes", s.remindDaily) { v ->
                 if (v) ensureNotifPermission()
                 vm.setSettings { it.copy(remindDaily = v) }
             }
-            if (s.remindDaily) TimeField("Kitne baje", s.remindDailyAt, s.h24, { v -> vm.setSettings { it.copy(remindDailyAt = v) } })
-            SwitchRow("Class se pehle yaad dilao", "Har class shuru hone se pehle notification", s.remindClass) { v ->
+            if (s.remindDaily) TimeField("Remind me at", s.remindDailyAt, s.h24, { v -> vm.setSettings { it.copy(remindDailyAt = v) } })
+            SwitchRow("Class start reminder", "A notification shortly before each class", s.remindClass) { v ->
                 if (v) ensureNotifPermission()
                 vm.setSettings { it.copy(remindClass = v) }
             }
-            if (s.remindClass) RowField("Kitni der pehle", null) {
+            if (s.remindClass) RowField("How early", "Minutes before the class starts") {
                 Stepper(s.remindClassBefore, 1, 120, { v -> vm.setSettings { it.copy(remindClassBefore = v) } }, step = 5, unit = "min")
             }
         } }
 
         val holidays = db.records.filterValues { it.holiday.isNotEmpty() }.toSortedMap()
         item { Section("Holidays") {
-            if (holidays.isEmpty()) Text("Koi holiday nahi lagi hai.", style = MaterialTheme.typography.bodyMedium, color = c.ink3)
+            if (holidays.isEmpty()) Text("No holidays added.", style = MaterialTheme.typography.bodyMedium, color = c.ink3)
             holidays.entries.toList().takeLast(12).forEach { (d, rec) ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(rec.holiday, style = MaterialTheme.typography.titleSmall, color = c.ink)
                         Text(dateLong(d), style = MaterialTheme.typography.bodySmall, color = c.ink3)
                     }
-                    KIconButton(KIcons.Trash, "Hatao", { vm.edit { Core.setHoliday(it, d, "") }; vm.toastUndo("Holiday hata di") }, tint = c.bad)
+                    KIconButton(KIcons.Trash, "Remove", { vm.edit { Core.setHoliday(it, d, "") }; vm.toastUndo("Holiday removed") }, tint = c.bad)
                 }
             }
-            if (holidays.size > 12) Text("…aur ${holidays.size - 12} purani", style = MaterialTheme.typography.bodySmall, color = c.ink3)
+            if (holidays.size > 12) Text("\u2026and ${holidays.size - 12} older", style = MaterialTheme.typography.bodySmall, color = c.ink3)
             Spacer(Modifier.height(6.dp))
-            KButton("Holiday ya range add karo", { vm.sheet = Sheet.Holiday(today) }, Modifier.fillMaxWidth(), BtnKind.OUTLINE, KIcons.Plus, small = true)
+            KButton("Add a holiday or break", { vm.sheet = Sheet.Holiday(today) }, Modifier.fillMaxWidth(), BtnKind.OUTLINE, KIcons.Plus, small = true)
         } }
 
         item { Section("Backup & restore") {
             val n = Core.counts(db)
             Text(
                 "${plural(n.subjects, "subject")} · ${plural(n.entries, "slot")} · ${plural(n.marks, "mark")}. " +
-                    if (s.lastBackup == 0L) "Abhi tak backup nahi liya." else "Aakhri backup: " + dateLong(Instant.ofEpochMilli(s.lastBackup).atZone(ZoneId.systemDefault()).toLocalDate()) + ".",
+                    if (s.lastBackup == 0L) "You haven't backed up yet." else "Last backup: " + dateLong(Instant.ofEpochMilli(s.lastBackup).atZone(ZoneId.systemDefault()).toLocalDate()) + ".",
                 style = MaterialTheme.typography.bodySmall, color = c.ink2,
             )
             Spacer(Modifier.height(10.dp))
@@ -203,31 +203,31 @@ fun MoreScreen(vm: KecViewModel, today: LocalDate) {
                     val send = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"; putExtra(Intent.EXTRA_SUBJECT, "KEC backup $stamp"); putExtra(Intent.EXTRA_TEXT, Backup.export(vm.db))
                     }
-                    ctx.startActivity(Intent.createChooser(send, "Backup share karo").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    ctx.startActivity(Intent.createChooser(send, "Share backup").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     vm.markBackedUp()
                 }, Modifier.weight(1f), BtnKind.OUTLINE, KIcons.Share, small = true)
                 KButton("Copy", {
                     val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     cm.setPrimaryClip(ClipData.newPlainText("KEC backup", Backup.export(vm.db)))
-                    vm.markBackedUp(); vm.toast("Backup clipboard pe copy ho gaya")
+                    vm.markBackedUp(); vm.toast("Backup copied to clipboard")
                 }, Modifier.weight(1f), BtnKind.OUTLINE, KIcons.Copy, small = true)
                 KButton("Paste", { vm.sheet = Sheet.Paste }, Modifier.weight(1f), BtnKind.OUTLINE, KIcons.List, small = true)
             }
             Spacer(Modifier.height(8.dp))
-            KButton("CSV export (Excel ke liye)", { exportCsv.launch("KEC-attendance-$stamp.csv") }, Modifier.fillMaxWidth(), BtnKind.GHOST, KIcons.Table, small = true)
+            KButton("Export CSV (for Excel)", { exportCsv.launch("KEC-attendance-$stamp.csv") }, Modifier.fillMaxWidth(), BtnKind.GHOST, KIcons.Table, small = true)
             Spacer(Modifier.height(8.dp))
-            Text("Website ka backup bhi yahan import ho jata hai, aur app ka backup website mein.", style = MaterialTheme.typography.bodySmall, color = c.ink3)
+            Text("Backups from the KEC website import here too, and app backups work on the website.", style = MaterialTheme.typography.bodySmall, color = c.ink3)
         } }
 
         item { Section("App") {
-            MenuItem(KIcons.Info, "KEC ke baare mein", "Version 2.0 · banane wala, features, credits", { vm.sheet = Sheet.About }, trailing = KIcons.Right)
-            MenuItem(KIcons.Widget, "Home-screen widget", "Home pe long-press → Widgets → KEC", { vm.toast("Home pe long-press karo → Widgets → KEC") })
-            MenuItem(KIcons.Spark, "Sample data load karo", "Demo ke liye — tumhara data replace nahi, undo ho sakta hai", {
-                vm.ask(ConfirmRequest("Sample data load karein?", "Abhi ka data sample se replace ho jayega. Undo mil jayega.", "Load sample") { vm.loadSample(); vm.toastUndo("Sample data load ho gaya") })
+            MenuItem(KIcons.Info, "About KEC", "Version 2.0 \u00b7 features, privacy and credits", { vm.sheet = Sheet.About }, trailing = KIcons.Right)
+            MenuItem(KIcons.Widget, "Home-screen widget", "Long-press your home screen \u2192 Widgets \u2192 KEC", { vm.toast("Long-press your home screen, then pick Widgets \u2192 KEC") })
+            MenuItem(KIcons.Spark, "Load sample data", "Try the app with demo data (undo available)", {
+                vm.ask(ConfirmRequest("Load sample data?", "Your current data will be replaced with demo data. You can undo this right after.", "Load sample") { vm.loadSample(); vm.toastUndo("Sample data loaded") })
             })
-            MenuItem(KIcons.Reset, "Saara data hatao", "Subjects, timetable, attendance — sab. Settings rahengi.", {
-                vm.ask(ConfirmRequest("Saara data hata dein?", "Pehle backup le lo. Undo abhi bhi mil jayega.", "Haan, hatao", true) {
-                    vm.replaceAll(Db(settings = vm.db.settings)); vm.toastUndo("Saara data hat gaya")
+            MenuItem(KIcons.Reset, "Delete all data", "Subjects, timetable and attendance. Settings stay.", {
+                vm.ask(ConfirmRequest("Delete all data?", "Take a backup first. You can still undo right after.", "Delete everything", true) {
+                    vm.replaceAll(Db(settings = vm.db.settings)); vm.toastUndo("All data deleted")
                 })
             }, tone = Tone.BAD)
         } }

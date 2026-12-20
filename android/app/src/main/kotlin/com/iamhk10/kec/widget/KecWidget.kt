@@ -61,49 +61,51 @@ class KecWidget : GlanceAppWidget() {
 
         provideContent {
             Column(
-                GlanceModifier.fillMaxSize().background(ColorProvider(c.surface)).cornerRadius(22.dp).padding(14.dp)
+                GlanceModifier.fillMaxSize().background(ColorProvider(c.heroTop)).cornerRadius(22.dp).padding(14.dp)
                     .clickable(actionStartActivity(Intent(context, MainActivity::class.java))),
             ) {
                 Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(GlanceModifier.defaultWeight()) {
-                        Text("KEC", style = style(c.ink3, 11, true))
-                        Text(Core.fmtPct(o.pct), style = style(pctColor, 30, true))
+                        Text("KEC", style = style(c.heroDim, 11, true))
+                        Text(Core.fmtPct(o.pct), style = style(c.heroFg, 30, true))
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         val a = o.advice
                         Text(
                             when {
-                                o.tot == 0 -> "Koi data nahi"
-                                a.state == com.iamhk10.kec.core.AdviceState.LOW -> if (a.need == null) "Recover nahi" else "Recover: ${a.need}"
-                                else -> "Safe bunk: ${a.bunk}"
+                                o.tot == 0 -> "No data yet"
+                                a.state == com.iamhk10.kec.core.AdviceState.LOW -> if (a.need == null) "Can't recover" else "Attend next ${a.need}"
+                                else -> "Can skip ${a.bunk}"
                             },
-                            style = style(c.ink, 13, true),
+                            style = style(c.heroFg, 13, true),
                         )
-                        Text("${o.att}/${o.tot} · target ${o.target}%", style = style(c.ink3, 11))
+                        Text("${o.att}/${o.tot} \u00b7 target ${o.target}%", style = style(c.heroDim, 11))
                     }
                 }
                 Spacer(GlanceModifier.height(8.dp))
-                if (plan.holiday.isNotEmpty()) {
-                    Text("Aaj holiday: ${plan.holiday}", style = style(c.ink2, 13))
+                if (plan.sunday) {
+                    Text("Sunday \u2014 weekly holiday", style = style(c.heroDim, 13))
+                } else if (plan.holiday.isNotEmpty()) {
+                    Text("Holiday: ${plan.holiday}", style = style(c.heroDim, 13))
                 } else if (plan.items.isEmpty()) {
-                    Text(if (db.subjects.isEmpty()) "App kholke subjects add karo" else "Aaj koi class nahi", style = style(c.ink2, 13))
+                    Text(if (db.subjects.isEmpty()) "Open KEC and add subjects" else "No classes today", style = style(c.heroDim, 13))
                 } else {
                     plan.items.take(4).forEach { item ->
                         val name = db.subject(item.sid)?.let { it.code.ifEmpty { it.name } } ?: "—"
                         val (mark, col) = when (item.st) {
-                            Status.P -> "P" to c.ok
-                            Status.A -> "A" to c.bad
-                            Status.C -> "C" to c.ink3
-                            Status.D -> "D" to c.duty
-                            null -> "·" to c.ink3
+                            Status.P -> "P" to Color(0xFF7FD6A2)
+                            Status.A -> "A" to Color(0xFFFF8F80)
+                            Status.C -> "C" to c.heroDim
+                            Status.D -> "D" to Color(0xFF8FB5FF)
+                            null -> "\u00b7" to c.heroDim
                         }
                         Row(GlanceModifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(item.start?.let { Core.fmtTime(it, h24) } ?: "", style = style(c.ink3, 12), modifier = GlanceModifier.width(62.dp))
-                            Text(name, style = style(c.ink, 13), modifier = GlanceModifier.defaultWeight(), maxLines = 1)
+                            Text(item.start?.let { Core.fmtTime(it, h24) } ?: "", style = style(c.heroDim, 12), modifier = GlanceModifier.width(62.dp))
+                            Text(name, style = style(c.heroFg, 13), modifier = GlanceModifier.defaultWeight(), maxLines = 1)
                             Text(mark, style = style(col, 14, true))
                         }
                     }
-                    if (plan.items.size > 4) Text("+${plan.items.size - 4} aur", style = style(c.ink3, 11))
+                    if (plan.items.size > 4) Text("+${plan.items.size - 4} more", style = style(c.heroDim, 11))
                 }
             }
         }

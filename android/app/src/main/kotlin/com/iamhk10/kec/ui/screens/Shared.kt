@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
@@ -38,22 +41,31 @@ import com.iamhk10.kec.ui.components.bounceClick
 import com.iamhk10.kec.ui.parseColor
 import com.iamhk10.kec.ui.theme.KecTheme
 
-/** Title row used at the top of Timetable / Stats / Calc / More. */
+/** Gradient hero panel used at the top of Timetable / Subjects / Calc / More. */
 @Composable
 fun ScreenHeader(vm: KecViewModel, title: String, subtitle: String? = null, trailing: (@Composable () -> Unit)? = null) {
     val c = KecTheme.c
+    val shape = RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp)
     Row(
-        Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 10.dp, top = 10.dp, bottom = 8.dp),
+        Modifier.fillMaxWidth().clip(shape).background(c.hero)
+            .then(if (c.dark) Modifier.border(1.dp, c.line, shape) else Modifier)
+            .statusBarsPadding().padding(start = 22.dp, end = 8.dp, top = 12.dp, bottom = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            if (subtitle != null) Text(subtitle.uppercase(), style = MaterialTheme.typography.labelSmall, color = c.ink3)
-            Text(title, style = MaterialTheme.typography.headlineLarge.copy(fontSize = 32.sp), color = c.ink)
+            if (subtitle != null) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.width(18.dp).height(2.dp).background(c.gold))
+                    Text(subtitle.uppercase(), style = MaterialTheme.typography.labelSmall, color = c.heroDim)
+                }
+            }
+            Text(title, style = MaterialTheme.typography.headlineLarge.copy(fontSize = 32.sp, lineHeight = 38.sp), color = c.heroFg)
         }
         trailing?.invoke()
         KIconButton(
-            if (c.dark) KIcons.Sun else KIcons.Moon, "Theme",
+            if (c.dark) KIcons.Sun else KIcons.Moon, "Switch theme",
             { vm.setSettings { it.copy(theme = if (it.theme == ThemeMode.AMOLED) ThemeMode.LIGHT else ThemeMode.AMOLED) } },
+            tint = c.heroFg,
         )
     }
 }

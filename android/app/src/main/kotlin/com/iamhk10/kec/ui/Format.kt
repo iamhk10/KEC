@@ -16,12 +16,19 @@ fun dateMid(d: LocalDate) = "${Core.DAY_SHORT[Core.dow(d)]}, ${d.dayOfMonth} ${M
 
 fun plural(n: Int, one: String, many: String = one + "s") = "$n " + if (n == 1) one else many
 
+fun greeting(hour: Int): String = when {
+    hour < 5 -> "Good night"
+    hour < 12 -> "Good morning"
+    hour < 17 -> "Good afternoon"
+    else -> "Good evening"
+}
+
 fun adviceText(a: Advice): String = when (a.state) {
-    AdviceState.NONE -> "Abhi koi class count nahi hui"
-    AdviceState.SAFE -> "Safe bunk: " + plural(a.bunk, "class", "classes")
-    AdviceState.EDGE -> "Target pe ho — ek bhi miss mat karo"
-    AdviceState.LOW -> if (a.need == null) "Target 100% hai — ab recover nahi ho sakta"
-    else "Recover: lagataar " + plural(a.need, "class", "classes") + " attend karo"
+    AdviceState.NONE -> "No classes counted yet"
+    AdviceState.SAFE -> "Can skip " + plural(a.bunk, "class", "classes")
+    AdviceState.EDGE -> "At target \u2014 don't skip any"
+    AdviceState.LOW -> if (a.need == null) "Target is 100% \u2014 can't recover"
+    else "Attend the next " + plural(a.need, "class", "classes") + " in a row"
 }
 
 fun adviceTone(a: Advice): Tone = when (a.state) {

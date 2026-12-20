@@ -93,6 +93,7 @@ object Core {
 
     private inline fun forEachItem(db: Db, cb: (LocalDate, String, Status?, Int) -> Unit) {
         for ((date, rec) in db.records) {
+            if (isSunday(date)) continue
             if (rec.holiday.isEmpty()) for (s in rec.slots.values) cb(date, s.sid, s.st, s.w)
             for (e in rec.extras) cb(date, e.sid, e.st, e.w)
         }
@@ -118,6 +119,7 @@ object Core {
         val acc = Tally(s.baseAtt, s.baseTot)
         val out = ArrayList<HistPoint>()
         for (date in db.records.keys.sorted()) {
+            if (isSunday(date)) continue
             val rec = db.records.getValue(date)
             val before = acc.tot
             if (rec.holiday.isEmpty()) for (sl in rec.slots.values) if (sl.sid == sid) applyItem(acc, sl.st, sl.w, db.settings.dutyCounts)
@@ -129,9 +131,13 @@ object Core {
 
     // ------------------------------------------------------------------ a day
 
-    fun isWorking(db: Db, date: LocalDate): Boolean = dow(date) in db.settings.days
+    fun isSunday(d: LocalDate): Boolean = d.dayOfWeek == java.time.DayOfWeek.SUNDAY
+
+    /** Sunday is never a working day, whatever the settings say. */
+    fun isWorking(db: Db, date: LocalDate): Boolean = !isSunday(date) && dow(date) in db.settings.days
 
     fun dayPlan(db: Db, date: LocalDate): DayPlan {
+        if (isSunday(date)) return DayPlan(date, false, "", "", emptyList(), sunday = true)
         val rec = db.records[date] ?: DayRecord()
         val working = isWorking(db, date)
         val items = ArrayList<PlanItem>()
@@ -172,6 +178,7 @@ object Core {
     }
 
     private fun editRecord(db: Db, date: LocalDate, fn: (DayRecord) -> DayRecord): Db {
+        if (isSunday(date)) return db
         val next = fn(db.records[date] ?: DayRecord())
         val recs = db.records.toMutableMap()
         if (next.isEmpty) recs.remove(date) else recs[date] = next
@@ -228,7 +235,7 @@ object Core {
         var c = 0
         for (i in 0 until n) {
             val d = from.plusDays(i.toLong())
-            if (onlyWorking && !isWorking(cur, d)) continue
+            if (isSunday(d) || (onlyWorking && !isWorking(cur, d))) continue
             cur = setHoliday(cur, d, name.ifBlank { "Holiday" })
             c++
         }
@@ -302,7 +309,7 @@ object Core {
     }
 
     fun validateEntry(db: Db, day: Int, start: Int, end: Int, ignoreId: String?): Validation {
-        if (end <= start) return Validation(false, "End time, start se baad hona chahiye.")
+        if (end <= start) return Validation(false, "End time must be after the start time.")
         val warns = ArrayList<String>()
         for (o in db.timetable[day].orEmpty()) {
             if (o.id == ignoreId) continue
@@ -311,7 +318,7 @@ object Core {
             }
         }
         val l = db.settings.lunch
-        if (l.on && start < l.end && end > l.start) warns.add("Lunch break ke saath overlap")
+        if (l.on && start < l.end && end > l.start) warns.add("Overlaps the lunch break")
         return Validation(true, null, warns)
     }
 
@@ -397,6 +404,7 @@ object Core {
     // ------------------------------------------------------------------ calendar & streak
 
     fun dayCounts(db: Db, date: LocalDate): DayCounts {
+        if (isSunday(date)) return DayCounts(0, 0, 0, true)
         val rec = db.records[date] ?: return DayCounts(0, 0, 0, false)
         if (rec.holiday.isNotEmpty()) return DayCounts(0, 0, 0, true)
         var p = 0; var a = 0; var c = 0
@@ -414,6 +422,7 @@ object Core {
     }
 
     fun dayStatus(db: Db, date: LocalDate): DayStatus? {
+        if (isSunday(date)) return DayStatus.HOLIDAY
         val rec = db.records[date] ?: return null
         val c = dayCounts(db, date)
         if (c.holiday) return DayStatus.HOLIDAY

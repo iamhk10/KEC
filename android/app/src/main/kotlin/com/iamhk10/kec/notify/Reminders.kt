@@ -89,7 +89,7 @@ object Reminders {
                 val at = date.atStartOfDay().plusMinutes(e.start - before)
                 if (!at.isAfter(now)) continue
                 val name = db.subject(e.sid)?.name ?: "Class"
-                val text = "${Core.fmtTime(e.start, h24)}" + (if (e.room.isNotEmpty()) " · Room ${e.room}" else "") + " · $before min mein"
+                val text = "${Core.fmtTime(e.start, h24)}" + (if (e.room.isNotEmpty()) " · Room ${e.room}" else "") + " \u00b7 starts in $before min"
                 return Triple(at, name, text)
             }
         }
@@ -124,11 +124,11 @@ class ReminderReceiver : BroadcastReceiver() {
                 val plan = Core.dayPlan(db, today)
                 val pending = if (plan.holiday.isEmpty()) plan.items.count { it.st == null } else 0
                 if (pending > 0) {
-                    Reminders.notify(context, 1, "Aaj ki attendance mark karo", "$pending ${if (pending == 1) "class" else "classes"} abhi unmarked ${if (pending == 1) "hai" else "hain"}.")
+                    Reminders.notify(context, 1, "Mark today's attendance", "$pending ${if (pending == 1) "class is" else "classes are"} still unmarked.")
                 }
             }
             Reminders.ACTION_CLASS -> {
-                val title = intent.getStringExtra("title") ?: "Class shuru hone wali hai"
+                val title = intent.getStringExtra("title") ?: "A class is about to start"
                 val text = intent.getStringExtra("text") ?: ""
                 Reminders.notify(context, 2, title, text)
             }

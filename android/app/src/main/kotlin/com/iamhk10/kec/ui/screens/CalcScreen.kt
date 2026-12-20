@@ -44,13 +44,13 @@ import java.time.LocalDate
 @Composable
 fun CalcScreen(vm: KecViewModel, today: LocalDate) {
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader(vm, "Bunk & recovery", "Calculator")
-        Box(Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
-            SegmentedControl(listOf("Mere data", "Manual", "Planner"), vm.calcMode.ordinal, { vm.calcMode = CalcMode.entries[it] })
+        ScreenHeader(vm, "Skip & recover", "Calculator")
+        Box(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
+            SegmentedControl(listOf("My data", "Manual", "Planner"), vm.calcMode.ordinal, { vm.calcMode = CalcMode.entries[it] })
         }
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 130.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 130.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             when (vm.calcMode) {
@@ -65,7 +65,7 @@ fun CalcScreen(vm: KecViewModel, today: LocalDate) {
 private fun androidx.compose.foundation.lazy.LazyListScope.liveItems(vm: KecViewModel, today: LocalDate) {
     val db = vm.db
     if (db.subjects.isEmpty()) {
-        item { EmptyState("Data nahi hai", "Pehle subjects aur attendance daalo, ya Manual tab mein apne numbers likho.") }
+        item { EmptyState("No data yet", "Add subjects and mark some attendance first, or use the Manual tab to type your own numbers.") }
         return
     }
     val sum = Core.summary(db)
@@ -74,13 +74,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.liveItems(vm: KecView
     val target = vm.calcTarget ?: st.target
     item {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionTitle("Kiska hisaab?")
+            SectionTitle("Calculate for")
             com.iamhk10.kec.ui.screens.PickerRow(vm, sid)
         }
     }
     item {
         KCard(Modifier.fillMaxWidth()) {
-            RowField("Target %", if (vm.calcTarget != null) "Sirf calculator ke liye badla hai" else "Settings wala target") {
+            RowField("Target %", if (vm.calcTarget != null) "Changed for this calculator only" else "From your settings") {
                 Stepper(target, 1, 100, { vm.calcTarget = if (it == st.target) null else it }, step = 1, unit = "%")
             }
         }
@@ -107,11 +107,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.manualItems(vm: KecVi
     val valid = att != null && tot != null && tot > 0 && att in 0..tot
     item {
         KCard(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
-            Text("Apne numbers likho", style = MaterialTheme.typography.titleMedium, color = KecTheme.c.ink)
+            Text("Enter your numbers", style = MaterialTheme.typography.titleMedium, color = KecTheme.c.ink)
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                KTextField(vm.manualAtt, { vm.manualAtt = it.filter(Char::isDigit).take(4) }, "Attend ki", Modifier.weight(1f), keyboardType = KeyboardType.Number)
-                KTextField(vm.manualTot, { vm.manualTot = it.filter(Char::isDigit).take(4) }, "Total hui", Modifier.weight(1f), keyboardType = KeyboardType.Number)
+                KTextField(vm.manualAtt, { vm.manualAtt = it.filter(Char::isDigit).take(4) }, "Classes attended", Modifier.weight(1f), keyboardType = KeyboardType.Number)
+                KTextField(vm.manualTot, { vm.manualTot = it.filter(Char::isDigit).take(4) }, "Total classes held", Modifier.weight(1f), keyboardType = KeyboardType.Number)
             }
             RowField("Target %", null) {
                 Stepper(vm.manualTarget, 1, 100, { vm.manualTarget = it }, unit = "%")
@@ -119,13 +119,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.manualItems(vm: KecVi
         }
     }
     if (valid) {
-        item { Verdict(att!!, tot!!, vm.manualTarget, "Tumhara hisaab") }
+        item { Verdict(att!!, tot!!, vm.manualTarget, "Your numbers") }
         item { WhatIfCard(att!!, tot!!, vm.manualTarget) }
     } else {
         item {
             Banner(
-                "Numbers adhoore hain",
-                if (att != null && tot != null && att > tot) "Attend ki hui classes total se zyada nahi ho sakti." else "Attend ki aur total classes dono daalo.",
+                "Numbers incomplete",
+                if (att != null && tot != null && att > tot) "Attended classes can't be more than the total." else "Enter both attended and total classes.",
                 KIcons.Info, Tone.NEUTRAL,
             )
         }
@@ -136,15 +136,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.planItems(vm: KecView
     val db = vm.db
     item {
         KCard(Modifier.fillMaxWidth()) {
-            DateField("Kis din ka plan?", vm.plannerDate, { if (it != null) vm.plannerDate = it })
+            DateField("Which day are you planning?", vm.plannerDate, { if (it != null) vm.plannerDate = it })
         }
     }
     val p = Core.plannerFor(db, vm.plannerDate)
     if (db.subjects.isEmpty() || p.rows.isEmpty()) {
         item {
             EmptyState(
-                if (p.plan.holiday.isNotEmpty()) "Holiday hai" else if (!p.plan.working) "Chhutti ka din" else "Koi pending class nahi",
-                if (p.plan.holiday.isNotEmpty()) p.plan.holiday else "Is din koi unmarked class nahi hai — ya timetable khaali hai.",
+                if (p.plan.holiday.isNotEmpty()) "Holiday" else if (p.plan.sunday) "Sunday \u2014 weekly holiday" else if (!p.plan.working) "Day off" else "No pending classes",
+                if (p.plan.holiday.isNotEmpty()) p.plan.holiday else "There are no unmarked classes on this day, or the timetable is empty.",
             )
         }
         return
@@ -152,7 +152,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.planItems(vm: KecView
     item {
         val tone = if (p.allSafe) Tone.OK else Tone.BAD
         Banner(
-            if (p.allSafe) "Is din ki saari classes skip kar sakte ho" else "Poora din skip karna risky hai",
+            if (p.allSafe) "You can skip every class this day" else "Skipping the whole day is risky",
             plural(p.classes, "class", "classes") + " · overall " + Core.fmtPct(db.let { Core.summary(it).overall.pct }) + " → " + Core.fmtPct(p.overallAfter),
             if (p.allSafe) KIcons.Shield else KIcons.Alert, tone,
         )
@@ -168,11 +168,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.planItems(vm: KecView
             }
             Spacer(Modifier.height(8.dp))
             val ink = KecTheme.c
-            Text("${plural(r.n, "class", "classes")} · abhi ${Core.fmtPct(r.before)} (target ${r.target}%)", style = MaterialTheme.typography.bodySmall, color = ink.ink3)
+            Text("${plural(r.n, "class", "classes")} \u00b7 now ${Core.fmtPct(r.before)} (target ${r.target}%)", style = MaterialTheme.typography.bodySmall, color = ink.ink3)
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("Miss → ${Core.fmtPct(r.afterMiss)}", style = MaterialTheme.typography.bodyMedium, color = if (r.ok) ink.ok else ink.bad)
-                Text("Attend → ${Core.fmtPct(r.afterAttend)}", style = MaterialTheme.typography.bodyMedium, color = ink.ink2)
+                Text("Skip \u2192 ${Core.fmtPct(r.afterMiss)}", style = MaterialTheme.typography.bodyMedium, color = if (r.ok) ink.ok else ink.bad)
+                Text("Attend \u2192 ${Core.fmtPct(r.afterAttend)}", style = MaterialTheme.typography.bodyMedium, color = ink.ink2)
             }
         }
     }
@@ -185,26 +185,32 @@ fun Verdict(att: Int, tot: Int, target: Int, label: String) {
     val c = KecTheme.c
     val a = Core.advice(att, tot, target)
     val pct = if (tot > 0) att * 100.0 / tot else null
-    val tone = adviceTone(a)
-    KCard(Modifier.fillMaxWidth(), padding = PaddingValues(18.dp), accent = toneColor(tone)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            Ring(pct, target, 104.dp, 10.dp, caption = "$att/$tot", numberSize = 22)
-            Column(Modifier.weight(1f)) {
-                Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = c.ink3)
-                when (a.state) {
-                    AdviceState.SAFE -> {
-                        Text("${a.bunk}", style = MaterialTheme.typography.displaySmall, color = c.ok)
-                        Text(if (a.bunk == 1) "class safely chhod sakte ho" else "classes safely chhod sakte ho", style = MaterialTheme.typography.bodyMedium, color = c.ink2)
-                    }
-                    AdviceState.LOW -> if (a.need != null) {
-                        Text("${a.need}", style = MaterialTheme.typography.displaySmall, color = c.bad)
-                        Text("lagataar classes attend karo ${target}% ke liye", style = MaterialTheme.typography.bodyMedium, color = c.ink2)
-                    } else {
-                        Text("100% target ab recover nahi ho sakta", style = MaterialTheme.typography.titleSmall, color = c.bad)
-                    }
-                    else -> Text(adviceText(a), style = MaterialTheme.typography.titleSmall, color = toneColor(tone))
-                }
+    val shape = RoundedCornerShape(28.dp)
+    Row(
+        Modifier.fillMaxWidth().clip(shape).background(c.hero).then(if (c.dark) Modifier.border(1.dp, c.line, shape) else Modifier).padding(20.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        Ring(pct, target, 108.dp, 11.dp, caption = "$att / $tot", numberSize = 22, track = c.heroSoft, textColor = c.heroFg)
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(width = 16.dp, height = 2.dp).background(c.gold))
+                Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = c.heroDim, maxLines = 1)
             }
+            when (a.state) {
+                AdviceState.SAFE -> {
+                    Text("${a.bunk}", style = MaterialTheme.typography.displaySmall, color = c.heroFg)
+                    Text(if (a.bunk == 1) "class you can safely skip" else "classes you can safely skip", style = MaterialTheme.typography.bodyMedium, color = c.heroDim)
+                }
+                AdviceState.LOW -> if (a.need != null) {
+                    Text("${a.need}", style = MaterialTheme.typography.displaySmall, color = c.heroFg)
+                    Text("classes to attend in a row to reach ${target}%", style = MaterialTheme.typography.bodyMedium, color = c.heroDim)
+                } else {
+                    Text("A 100% target can't be recovered", style = MaterialTheme.typography.titleSmall, color = c.heroFg)
+                }
+                else -> Text(adviceText(a), style = MaterialTheme.typography.titleMedium, color = c.heroFg)
+            }
+            Spacer(Modifier.height(6.dp))
+            Text("Target $target%", style = MaterialTheme.typography.labelMedium, color = c.heroDim)
         }
     }
 }
@@ -217,12 +223,12 @@ fun WhatIfCard(att: Int, tot: Int, target: Int) {
     val pct = Core.whatIf(att, tot, attend, miss)
     val ok = pct != null && pct >= target
     KCard(Modifier.fillMaxWidth()) {
-        SectionTitle("Agar aisa ho toh…")
-        RowField("Aage attend karun", null) { Stepper(attend, 0, 500, { attend = it }) }
-        RowField("Aage miss karun", null) { Stepper(miss, 0, 500, { miss = it }) }
+        SectionTitle("What if\u2026")
+        RowField("I attend the next", "classes") { Stepper(attend, 0, 500, { attend = it }) }
+        RowField("I skip the next", "classes") { Stepper(miss, 0, 500, { miss = it }) }
         Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface2).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Tab attendance", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = c.ink2)
+            Text("Attendance would be", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = c.ink2)
             Text(Core.fmtPct(pct), style = MaterialTheme.typography.titleLarge, color = if (pct == null) c.ink3 else if (ok) c.ok else c.bad)
         }
     }
@@ -233,19 +239,19 @@ fun ProjectionCard(vm: KecViewModel, sid: String?, today: LocalDate, target: Int
     val c = KecTheme.c
     val proj = Core.projection(vm.db, sid, today, target)
     KCard(Modifier.fillMaxWidth()) {
-        SectionTitle("Semester end tak")
+        SectionTitle("Until semester end")
         if (proj == null) {
-            Text("More → Semester dates mein end date daalo; phir yahan dikhega ki baaki classes mein kitni chhod sakte ho.", style = MaterialTheme.typography.bodyMedium, color = c.ink2)
+            Text("Set the semester end date in More \u2192 Attendance rules to see how many of the remaining classes you can skip.", style = MaterialTheme.typography.bodyMedium, color = c.ink2)
         } else if (proj.rem == 0) {
-            Text("Timetable ke hisaab se koi class baaki nahi.", style = MaterialTheme.typography.bodyMedium, color = c.ink2)
+            Text("No classes left according to your timetable.", style = MaterialTheme.typography.bodyMedium, color = c.ink2)
         } else {
-            Text("${proj.rem} classes baaki", style = MaterialTheme.typography.titleMedium, color = c.ink)
+            Text("${proj.rem} classes left", style = MaterialTheme.typography.titleMedium, color = c.ink)
             Spacer(Modifier.height(6.dp))
-            Text("Sab attend → ${Core.fmtPct(proj.finalIfAll)}", style = MaterialTheme.typography.bodyMedium, color = c.ok)
-            Text("Koi nahi → ${Core.fmtPct(proj.finalIfNone)}", style = MaterialTheme.typography.bodyMedium, color = c.bad)
+            Text("Attend all \u2192 ${Core.fmtPct(proj.finalIfAll)}", style = MaterialTheme.typography.bodyMedium, color = c.ok)
+            Text("Attend none \u2192 ${Core.fmtPct(proj.finalIfNone)}", style = MaterialTheme.typography.bodyMedium, color = c.bad)
             Spacer(Modifier.height(6.dp))
             Text(
-                if (proj.reachable) "${target}% ke liye ${proj.mustAttend} attend karni hongi, ${proj.canMiss} chhod sakte ho." else "Ab sab attend karke bhi ${target}% nahi ban sakta.",
+                if (proj.reachable) "To hold ${target}% you must attend ${proj.mustAttend} and can skip ${proj.canMiss}." else "Even attending everything, ${target}% is out of reach.",
                 style = MaterialTheme.typography.bodySmall, color = c.ink2,
             )
         }

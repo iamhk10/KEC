@@ -81,7 +81,7 @@ object Backup {
         s.optJSONArray("days")?.let { arr ->
             val ds = (0 until arr.length()).mapNotNull { i ->
                 (arr.opt(i) as? Number)?.toDouble()?.takeIf { it == Math.floor(it) && it in 0.0..6.0 }?.toInt()
-            }.distinct().sorted()
+            }.filter { it != 0 }.distinct().sorted() // Sunday is always off
             if (ds.isNotEmpty()) st = st.copy(days = ds)
         }
 
@@ -283,10 +283,10 @@ object Backup {
         JSONObject().put("app", APP).put("v", VERSION).put("exportedAt", Instant.now().toString()).put("data", toJson(db)).toString(1)
 
     fun parseImport(text: String): ImportResult {
-        val j = try { JSONObject(text.trim()) } catch (e: Exception) { return ImportResult(false, "File/text valid JSON nahi hai.") }
+        val j = try { JSONObject(text.trim()) } catch (e: Exception) { return ImportResult(false, "That isn't valid JSON.") }
         val src = j.optJSONObject("data") ?: j
         val looksRight = src.optJSONArray("subjects") != null || src.optJSONObject("timetable") != null || src.optJSONObject("records") != null
-        if (!looksRight || (j.has("app") && j.optString("app") != APP)) return ImportResult(false, "Ye KEC ka backup nahi lagta.")
+        if (!looksRight || (j.has("app") && j.optString("app") != APP)) return ImportResult(false, "That doesn't look like a KEC backup.")
         val db = sanitize(src)
         return ImportResult(true, null, db, Core.counts(db), j.optInt("v", 0) > VERSION)
     }

@@ -120,9 +120,8 @@ fun TodayScreen(vm: KecViewModel, today: LocalDate) {
         }
     }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        TodayHeader(vm, today)
-        DateRibbon(vm, today)
+    Column(Modifier.fillMaxSize()) {
+        Hero(vm, today)
         HorizontalPager(
             state = pager,
             modifier = Modifier.weight(1f),
@@ -134,37 +133,86 @@ fun TodayScreen(vm: KecViewModel, today: LocalDate) {
     }
 }
 
-// ====================================================================== header
+// ====================================================================== hero
 
 @Composable
-private fun TodayHeader(vm: KecViewModel, today: LocalDate) {
+private fun Hero(vm: KecViewModel, today: LocalDate) {
     val c = KecTheme.c
     val db = vm.db
     val sum = remember(db) { Core.summary(db) }
     val d = vm.date
+    val plan = remember(db, d) { Core.dayPlan(db, d) }
+    val o = sum.overall
     val title = when (Core.daysBetween(today, d)) {
         0 -> "Today"
         1 -> "Tomorrow"
         -1 -> "Yesterday"
         else -> Core.DAY_NAMES[Core.dow(d)]
     }
-    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 10.dp, top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            val hi = db.settings.name.trim().substringBefore(' ')
-            Text(
-                (if (hi.isNotEmpty() && d == today) "Hi $hi · " else "") + dateLong(d).uppercase(),
-                style = MaterialTheme.typography.labelSmall, color = c.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis,
+    val name = db.settings.name.trim().substringBefore(' ')
+    val hello = greeting(java.time.LocalTime.now().hour) + if (name.isNotEmpty()) ", $name" else ""
+    val shape = RoundedCornerShape(bottomStart = 34.dp, bottomEnd = 34.dp)
+
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(c.hero)
+            .then(if (c.dark) Modifier.border(1.dp, c.line, shape) else Modifier)
+            .statusBarsPadding().padding(top = 10.dp, bottom = 12.dp),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.width(18.dp).height(2.dp).background(c.gold))
+                    Text(hello.uppercase(), style = MaterialTheme.typography.labelSmall, color = c.heroDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Text(title, style = MaterialTheme.typography.headlineLarge.copy(fontSize = 36.sp, lineHeight = 42.sp), color = c.heroFg)
+                Text(dateLong(d), style = MaterialTheme.typography.bodySmall, color = c.heroDim, maxLines = 1)
+            }
+            Box(Modifier.bounceClick { vm.tab = Tab.STATS }) {
+                Ring(o.pct, o.target, 78.dp, 8.dp, track = c.heroSoft, fill = c.heroFg, textColor = c.heroFg, numberSize = 17)
+            }
+            KIconButton(
+                if (c.dark) KIcons.Sun else KIcons.Moon, "Switch theme",
+                { vm.setSettings { it.copy(theme = if (it.theme == ThemeMode.AMOLED) ThemeMode.LIGHT else ThemeMode.AMOLED) } },
+                tint = c.heroFg,
             )
-            Text(title, style = MaterialTheme.typography.headlineLarge.copy(fontSize = 32.sp), color = c.ink)
         }
-        Box(Modifier.bounceClick { vm.tab = Tab.STATS }) {
-            Ring(sum.overall.pct, sum.overall.target, 58.dp, 6.dp, numberSize = 13)
+        Spacer(Modifier.height(12.dp))
+        val a = o.advice
+        val marked = plan.items.count { it.st != null }
+        val streak = remember(db, today) { Core.streak(db, today) }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 22.dp).clip(RoundedCornerShape(18.dp)).background(c.heroSoft).padding(vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            HeroStat(
+                when (a.state) {
+                    AdviceState.NONE -> "\u2014"
+                    AdviceState.LOW -> a.need?.toString() ?: "\u2014"
+                    else -> a.bunk.toString()
+                },
+                if (a.state == AdviceState.LOW) "to recover" else "can skip", Modifier.weight(1f),
+            )
+            HeroDivider()
+            HeroStat(streak.toString(), if (streak == 1) "day streak" else "day streak", Modifier.weight(1f))
+            HeroDivider()
+            HeroStat(if (plan.items.isEmpty()) "\u2014" else "$marked/${plan.items.size}", "marked", Modifier.weight(1f))
         }
-        KIconButton(
-            if (c.dark) KIcons.Sun else KIcons.Moon, "Theme",
-            { vm.setSettings { it.copy(theme = if (it.theme == ThemeMode.AMOLED) ThemeMode.LIGHT else ThemeMode.AMOLED) } },
-        )
+        DateRibbon(vm, today)
     }
+}
+
+@Composable
+private fun HeroStat(value: String, label: String, modifier: Modifier) {
+    val c = KecTheme.c
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp), color = c.heroFg, maxLines = 1)
+        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = c.heroDim, maxLines = 1)
+    }
+}
+
+@Composable
+private fun HeroDivider() {
+    Box(Modifier.width(1.dp).height(28.dp).background(KecTheme.c.heroFg.copy(alpha = 0.18f)))
 }
 
 // ====================================================================== date ribbon
@@ -183,7 +231,7 @@ private fun DateRibbon(vm: KecViewModel, today: LocalDate) {
     LazyRow(
         state = state,
         modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         items(2 * RANGE + 1, key = { it }) { i ->
@@ -199,33 +247,33 @@ private fun DateRibbon(vm: KecViewModel, today: LocalDate) {
 @Composable
 private fun DayPill(date: LocalDate, selected: Boolean, isToday: Boolean, status: DayStatus?, working: Boolean, onClick: () -> Unit) {
     val c = KecTheme.c
-    val bg by animateColorAsState(if (selected) c.acc else Color.Transparent, animSpec(220), label = "pill-bg")
-    val fg by animateColorAsState(if (selected) c.onAcc else c.ink, animSpec(220), label = "pill-fg")
-    val shape = RoundedCornerShape(16.dp)
-    val dot = when (status) {
-        DayStatus.FULL -> c.ok
-        DayStatus.PART -> c.warn
-        DayStatus.NONE -> c.bad
-        DayStatus.HOLIDAY -> c.duty
-        DayStatus.CANCELLED -> c.ink3
-        DayStatus.NOTE -> c.ink3
-        null -> Color.Transparent
+    val sunday = Core.isSunday(date)
+    val onSel = if (c.dark) c.bg else c.heroTop
+    val bg by animateColorAsState(if (selected) c.heroFg else Color.Transparent, animSpec(220), label = "pill-bg")
+    val fg by animateColorAsState(if (selected) onSel else c.heroFg, animSpec(220), label = "pill-fg")
+    val shape = RoundedCornerShape(18.dp)
+    val dot = when {
+        sunday -> Color.Transparent
+        status == DayStatus.FULL -> c.ok
+        status == DayStatus.PART -> c.warn
+        status == DayStatus.NONE -> c.bad
+        status == DayStatus.HOLIDAY -> c.duty
+        status == DayStatus.CANCELLED || status == DayStatus.NOTE -> c.heroDim
+        else -> Color.Transparent
     }
+    val dim = if (working || selected) 1f else 0.55f
     Column(
-        Modifier.width(50.dp).height(70.dp).clip(shape).background(bg)
-            .then(if (isToday && !selected) Modifier.border(1.5.dp, c.line2, shape) else Modifier)
+        Modifier.width(48.dp).height(68.dp).clip(shape).background(bg)
+            .then(if (isToday && !selected) Modifier.border(1.5.dp, c.heroFg.copy(alpha = 0.5f), shape) else Modifier)
             .bounceClick(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(
-            Core.DAY_SHORT[Core.dow(date)].uppercase(), style = MaterialTheme.typography.labelSmall,
-            color = if (selected) fg.copy(alpha = 0.85f) else c.ink3.copy(alpha = if (working) 1f else 0.6f),
-        )
-        Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp), color = fg.copy(alpha = if (working || selected) 1f else 0.55f))
+        Text(Core.DAY_SHORT[Core.dow(date)].uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = fg.copy(alpha = 0.75f * dim))
+        Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp), color = fg.copy(alpha = dim))
         Box(
             Modifier.padding(top = 4.dp).size(6.dp).clip(CircleShape).background(dot)
-                .then(if (selected && status != null) Modifier.border(1.5.dp, c.onAcc, CircleShape) else Modifier),
+                .then(if (sunday) Modifier.border(1.dp, fg.copy(alpha = 0.4f), CircleShape) else Modifier),
         )
     }
 }
@@ -245,46 +293,39 @@ private fun DayPage(vm: KecViewModel, date: LocalDate, today: LocalDate) {
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 130.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 130.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(key = "insights") { InsightsRow(vm, date, today) }
+        if (plan.sunday) {
+            item(key = "sunday") { SundayCard(db, date) }
+            return@LazyColumn
+        }
 
         if (vm.needsBackupNudge() && date == today) {
             item(key = "nudge") {
                 Banner(
-                    "Backup le lo", "Data sirf is phone mein hai. App uninstall hua to chala jayega.", KIcons.Download, Tone.ACC,
+                    "Back up your data", "Everything is stored only on this phone. Export a backup so you can restore it later.", KIcons.Download, Tone.ACC,
                     trailing = {
-                        KButton("Backup", { vm.tab = Tab.MORE }, small = true, kind = BtnKind.TONAL)
+                        KButton("Back up", { vm.tab = Tab.MORE }, small = true, kind = BtnKind.TONAL)
                         KIconButton(KIcons.X, "Dismiss", { vm.nudgeDismissed = true }, size = 36.dp)
                     },
                 )
             }
         }
 
-        item(key = "head") {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (date == today) KChip("Today", Tone.ACC)
-                if (isFuture) KChip("Upcoming")
-                if (!plan.working) KChip("Weekly off")
-                if (plan.holiday.isNotEmpty()) KChip("Holiday", Tone.WARN)
-                if (plan.items.isNotEmpty()) KChip(plural(plan.items.size, "class", "classes"))
-            }
-        }
-
         if (plan.holiday.isNotEmpty()) {
             item(key = "holiday") {
                 Banner(
-                    plan.holiday, "Aaj ki classes attendance mein count nahi hongi.", KIcons.Sun, Tone.WARN,
-                    trailing = { KButton("Hatao", { vm.commit(Core.setHoliday(vm.db, date, "")) }, small = true) },
+                    plan.holiday, "Holiday \u2014 classes today don't count towards attendance.", KIcons.Sun, Tone.WARN,
+                    trailing = { KButton("Remove", { vm.commit(Core.setHoliday(vm.db, date, "")) }, small = true) },
                 )
             }
         } else if (plan.items.isEmpty()) {
             item(key = "empty") {
                 EmptyState(
-                    if (plan.working) "Aaj koi class nahi" else "Aaj chhutti hai",
-                    if (plan.working) "Is din ka timetable khaali hai. Timetable tab mein classes add karo, ya extra class daalo."
-                    else "Ye din working days mein nahi hai. Koi extra class hui ho to add kar sakte ho.",
+                    if (plan.working) "No classes today" else "Day off",
+                    if (plan.working) "This day's timetable is empty. Add classes in the Timetable tab, or log an extra class."
+                    else "This weekday is switched off in your settings. If a class did happen, you can still log it as an extra class.",
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         KButton("Extra class", { vm.sheet = Sheet.Extra(date) }, icon = KIcons.Plus)
@@ -293,10 +334,16 @@ private fun DayPage(vm: KecViewModel, date: LocalDate, today: LocalDate) {
                 }
             }
         } else {
+            item(key = "progress") { ProgressStrip(plan.items, isFuture) }
+        }
+
+        item(key = "insights") { InsightsRow(vm, date, today) }
+
+        if (plan.items.isNotEmpty()) {
             val lunchIdx = if (lunch.on && plan.working) plan.items.indexOfFirst { (it.start ?: -1) >= lunch.start }.takeIf { it >= 0 } else null
             itemsIndexed(plan.items, key = { _, row -> row.key + row.kind.name }) { idx, item ->
                 val showLunchBefore = idx == lunchIdx
-                Column {
+                Column(Modifier.animateItem()) {
                     if (showLunchBefore) LunchBand(lunch.start, lunch.end, h24)
                     ClassRow(vm, date, item, db.subject(item.sid), sum.per[item.sid], isFuture, idx == 0, idx == plan.items.lastIndex)
                 }
@@ -309,14 +356,98 @@ private fun DayPage(vm: KecViewModel, date: LocalDate, today: LocalDate) {
 }
 
 @Composable
+private fun SundayCard(db: com.iamhk10.kec.core.Db, date: LocalDate) {
+    val c = KecTheme.c
+    // first class of the next working day
+    var next: LocalDate? = null
+    for (i in 1..7) {
+        val d = date.plusDays(i.toLong())
+        if (Core.isWorking(db, d) && db.timetable[Core.dow(d)].orEmpty().isNotEmpty()) { next = d; break }
+    }
+    val first = next?.let { Core.dayPlan(db, it).items.firstOrNull() }
+    val h24 = db.settings.h24
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        KCard(Modifier.fillMaxWidth(), padding = PaddingValues(24.dp)) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(72.dp).clip(CircleShape).background(c.gold.copy(alpha = 0.14f)).border(1.5.dp, c.gold.copy(alpha = 0.6f), CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(KIcons.Sun, null, Modifier.size(34.dp), tint = c.gold)
+                }
+                Spacer(Modifier.height(14.dp))
+                Text("Sunday", style = MaterialTheme.typography.headlineMedium, color = c.ink)
+                Text("WEEKLY HOLIDAY", style = MaterialTheme.typography.labelSmall, color = c.gold)
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "There are no classes on Sundays, so nothing is counted and nothing can be marked or changed. Rest up.",
+                    style = MaterialTheme.typography.bodyMedium, color = c.ink2, textAlign = TextAlign.Center,
+                )
+            }
+        }
+        if (next != null && first != null) {
+            KCard(Modifier.fillMaxWidth(), inset = true) {
+                Text("UP NEXT \u00b7 " + Core.DAY_NAMES[Core.dow(next)].uppercase(), style = MaterialTheme.typography.labelSmall, color = c.ink3)
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.size(12.dp).clip(CircleShape).background(db.subject(first.sid)?.let { parseColor(it.color) } ?: c.ink3))
+                    Column(Modifier.weight(1f)) {
+                        Text(db.subject(first.sid)?.name ?: "Class", style = MaterialTheme.typography.titleMedium, color = c.ink)
+                        Text(
+                            com.iamhk10.kec.ui.timeRange(first.start, first.end, h24) + " \u00b7 " +
+                                plural(Core.dayPlan(db, next).items.size, "class", "classes") + " that day",
+                            style = MaterialTheme.typography.bodySmall, color = c.ink3,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProgressStrip(items: List<PlanItem>, isFuture: Boolean) {
+    val c = KecTheme.c
+    val total = items.size
+    val marked = items.count { it.st != null }
+    val present = items.count { it.st == Status.P || it.st == Status.D }
+    val absent = items.count { it.st == Status.A }
+    KCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (isFuture) plural(total, "class", "classes") + " scheduled"
+                    else if (marked == total) "All " + plural(total, "class", "classes") + " marked"
+                    else "$marked of $total marked",
+                    style = MaterialTheme.typography.titleSmall, color = c.ink,
+                )
+                Text(
+                    if (isFuture) "Marking opens on the day"
+                    else if (marked == 0) "Swipe a card or tap a button"
+                    else "$present present \u00b7 $absent absent" + if (marked < total) " \u00b7 ${total - marked} to go" else "",
+                    style = MaterialTheme.typography.bodySmall, color = c.ink3,
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            items.forEach { it ->
+                val col by animateColorAsState(
+                    when (it.st) { Status.P -> c.ok; Status.A -> c.bad; Status.C -> c.ink3; Status.D -> c.duty; null -> c.line2 },
+                    animSpec(300), label = "seg",
+                )
+                Box(Modifier.weight(1f).height(6.dp).clip(CircleShape).background(col))
+            }
+        }
+    }
+}
+
+@Composable
 private fun LunchBand(start: Int, end: Int, h24: Boolean) {
     val c = KecTheme.c
     Row(
-        Modifier.fillMaxWidth().padding(start = 78.dp, bottom = 10.dp).clip(RoundedCornerShape(14.dp)).background(c.warn.copy(alpha = 0.08f))
-            .border(1.dp, c.warn.copy(alpha = 0.3f), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 9.dp),
+        Modifier.fillMaxWidth().padding(start = 78.dp, bottom = 10.dp).clip(RoundedCornerShape(14.dp)).background(c.gold.copy(alpha = 0.10f))
+            .border(1.dp, c.gold.copy(alpha = 0.35f), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(KIcons.Lunch, null, Modifier.size(18.dp), tint = c.warn)
+        Icon(KIcons.Lunch, null, Modifier.size(18.dp), tint = c.gold)
         Text("Lunch break", style = MaterialTheme.typography.titleSmall, color = c.ink2, modifier = Modifier.weight(1f))
         Text(com.iamhk10.kec.ui.timeRange(start, end, h24), style = MaterialTheme.typography.bodySmall, color = c.ink3)
     }
@@ -331,33 +462,30 @@ private fun InsightsRow(vm: KecViewModel, date: LocalDate, today: LocalDate) {
     val db = vm.db
     val list = remember(db, date, today) {
         val sum = Core.summary(db)
-        val o = sum.overall
         val out = ArrayList<Insight>()
-        out.add(Insight("Overall", Core.fmtPct(o.pct), adviceText(o.advice), adviceTone(o.advice)) { vm.tab = Tab.STATS })
-        val streak = Core.streak(db, today)
-        if (streak >= 2) out.add(Insight("Streak", "$streak din", "lagataar bina absent", Tone.OK))
         val low = db.subjects.filter { sum.per[it.id]?.advice?.state == AdviceState.LOW }.minByOrNull { sum.per[it.id]?.pct ?: 100.0 }
         if (low != null) {
             val st = sum.per.getValue(low.id)
-            out.add(Insight(low.code.ifEmpty { low.name }, Core.fmtPct(st.pct), adviceText(st.advice).removePrefix("Recover: "), Tone.BAD) { vm.sheet = Sheet.SubjectDetail(low.id) })
+            out.add(Insight("Needs attention", Core.fmtPct(st.pct), low.name + " \u00b7 " + adviceText(st.advice).replaceFirstChar { it.lowercase() }, Tone.BAD) { vm.sheet = Sheet.SubjectDetail(low.id) })
         }
         if (!date.isBefore(today)) {
             val p = Core.plannerFor(db, date)
             if (p.classes > 0) {
                 out.add(
                     Insight(
-                        if (date == today) "Aaj skip?" else "Us din skip?",
+                        if (date == today) "Skip today?" else "Skip this day?",
                         if (p.allSafe) "Safe" else "Risky",
-                        if (p.allSafe) "sab subjects target ke upar" else "kuch subject target se neeche jayenge",
+                        if (p.allSafe) "Every subject stays above target" else "Some subjects would drop below target",
                         if (p.allSafe) Tone.OK else Tone.BAD,
                     ) { vm.plannerDate = date; vm.calcMode = CalcMode.PLAN; vm.tab = Tab.CALC },
                 )
             }
         }
         val rem = Core.remaining(db, today, null)
-        if (rem != null && rem > 0) out.add(Insight("Semester", rem.toString(), "classes baki (${db.settings.semEnd?.let { dateShort(it) }} tak)", Tone.NEUTRAL))
+        if (rem != null && rem > 0) out.add(Insight("Semester", rem.toString(), "classes left until " + (db.settings.semEnd?.let { dateShort(it) } ?: ""), Tone.NEUTRAL) { vm.tab = Tab.STATS; vm.statsView = com.iamhk10.kec.StatsView.INSIGHTS })
         out
     }
+    if (list.isEmpty()) return
     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(end = 6.dp)) {
         items(list) { it -> InsightCard(it) }
     }
@@ -368,12 +496,12 @@ private fun InsightCard(i: Insight) {
     val c = KecTheme.c
     val col = toneColor(i.tone)
     KCard(
-        Modifier.width(158.dp).then(if (i.onClick != null) Modifier.bounceClick(onClick = i.onClick) else Modifier),
+        Modifier.width(176.dp).then(if (i.onClick != null) Modifier.bounceClick(onClick = i.onClick) else Modifier),
         padding = PaddingValues(14.dp, 12.dp),
         accent = if (i.tone == Tone.NEUTRAL) null else col,
     ) {
         Text(i.label.uppercase(), style = MaterialTheme.typography.labelSmall, color = c.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(i.value, style = MaterialTheme.typography.headlineSmall.copy(fontSize = 25.sp), color = if (i.tone == Tone.NEUTRAL) c.ink else col, maxLines = 1)
+        Text(i.value, style = MaterialTheme.typography.headlineSmall.copy(fontSize = 26.sp), color = if (i.tone == Tone.NEUTRAL) c.ink else col, maxLines = 1)
         Text(i.sub, style = MaterialTheme.typography.bodySmall, color = c.ink2, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -459,7 +587,7 @@ private fun ClassRow(
                     val dir = dismiss.dismissDirection
                     val col = when (dir) { SwipeToDismissBoxValue.StartToEnd -> c.ok; SwipeToDismissBoxValue.EndToStart -> c.bad; else -> Color.Transparent }
                     Row(
-                        Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)).background(col.copy(alpha = 0.2f)).padding(horizontal = 20.dp),
+                        Modifier.fillMaxSize().clip(RoundedCornerShape(22.dp)).background(col.copy(alpha = 0.2f)).padding(horizontal = 20.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = if (dir == SwipeToDismissBoxValue.StartToEnd) Arrangement.Start else Arrangement.End,
                     ) {
@@ -471,7 +599,7 @@ private fun ClassRow(
                     }
                 },
             ) {
-                val shape = RoundedCornerShape(20.dp)
+                val shape = RoundedCornerShape(22.dp)
                 Column(
                     Modifier.fillMaxWidth().clip(shape).background(c.surface).background(cardBg)
                         .border(1.dp, if (st == null) c.line else nodeColor.copy(alpha = 0.35f), shape)
@@ -520,14 +648,16 @@ private fun HintLine(item: PlanItem, stat: Stat, isFuture: Boolean) {
         val att = Core.whatIf(stat.att, stat.tot, item.w, 0)
         val bad = stat.att * 100 < stat.target * (stat.tot + item.w)
         Row(Modifier.padding(top = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Miss → ", style = MaterialTheme.typography.bodySmall, color = c.ink2)
+            Text("If you miss → ", style = MaterialTheme.typography.bodySmall, color = c.ink2)
             Text(Core.fmtPct(miss), style = MaterialTheme.typography.labelMedium, color = if (bad) c.bad else c.ok)
-            Text("   ·   Attend → ", style = MaterialTheme.typography.bodySmall, color = c.ink2)
+            Text("   ·   attend → ", style = MaterialTheme.typography.bodySmall, color = c.ink2)
             Text(Core.fmtPct(att), style = MaterialTheme.typography.labelMedium, color = c.ink)
         }
+    } else if (item.st == null && isFuture) {
+        Text("Upcoming \u2014 you can mark it on the day", style = MaterialTheme.typography.bodySmall, color = c.ink3, modifier = Modifier.padding(top = 9.dp))
     } else if (item.st != null) {
         Text(
-            "Ab " + Core.fmtPct(stat.pct) + " · " + adviceText(stat.advice).replace("Safe bunk: ", "safe bunk "),
+            "Now " + Core.fmtPct(stat.pct) + " · " + adviceText(stat.advice).replaceFirstChar { it.lowercase() },
             style = MaterialTheme.typography.bodySmall, color = c.ink2, modifier = Modifier.padding(top = 9.dp),
         )
     }
@@ -562,11 +692,11 @@ private fun QuickActions(vm: KecViewModel, date: LocalDate, plan: com.iamhk10.ke
     val unmarked = plan.items.count { it.st == null }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (unmarked > 0 && plan.holiday.isEmpty() && !isFuture) {
-            KButton("Sab present", {
+            KButton("All present", {
                 haptic(true)
                 val (next, n) = Core.markAll(vm.db, date, Status.P)
                 vm.commit(next)
-                vm.toastUndo(plural(n, "class", "classes") + " present mark hui")
+                vm.toastUndo(plural(n, "class", "classes") + " marked present")
             }, icon = KIcons.Check, kind = BtnKind.TONAL, small = true)
         }
         KButton("Extra class", { vm.sheet = Sheet.Extra(date) }, icon = KIcons.Plus, small = true)
@@ -581,8 +711,8 @@ private fun NoteField(vm: KecViewModel, date: LocalDate, note: String) {
     KTextField(
         value = text,
         onValueChange = { text = it.take(300); vm.silent(Core.setNote(vm.db, date, text)) },
-        label = "Is din ka note",
-        placeholder = "Assignment, test, kuch bhi…",
+        label = "Note for this day",
+        placeholder = "Assignment, test, anything\u2026",
         singleLine = false,
         minLines = 2,
     )
@@ -594,43 +724,49 @@ private fun NoteField(vm: KecViewModel, date: LocalDate, note: String) {
 private fun Onboarding(vm: KecViewModel) {
     val c = KecTheme.c
     Column(
-        Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp).padding(bottom = 110.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(Modifier.height(24.dp))
-        Box(Modifier.size(84.dp).border(2.dp, c.acc, CircleShape).padding(6.dp).border(1.dp, c.acc.copy(alpha = 0.5f), CircleShape), contentAlignment = Alignment.Center) {
-            Text("K", style = MaterialTheme.typography.displayMedium, color = c.acc)
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 36.dp, bottomEnd = 36.dp)).background(c.hero)
+                .statusBarsPadding().padding(horizontal = 24.dp, vertical = 30.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(Modifier.size(84.dp).border(2.dp, c.gold, CircleShape).padding(6.dp).border(1.dp, c.gold.copy(alpha = 0.5f), CircleShape), contentAlignment = Alignment.Center) {
+                Text("K", style = MaterialTheme.typography.displayMedium, color = c.heroFg)
+            }
+            Spacer(Modifier.height(16.dp))
+            Text("Welcome to KEC", style = MaterialTheme.typography.headlineMedium, color = c.heroFg, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "A private attendance register for Katihar Engineering College students. No login, no server \u2014 everything stays on your phone.",
+                style = MaterialTheme.typography.bodyLarge, color = c.heroDim, textAlign = TextAlign.Center,
+            )
         }
-        Spacer(Modifier.height(16.dp))
-        Text("KEC mein swagat hai", style = MaterialTheme.typography.headlineMedium, color = c.ink, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "Katihar Engineering College ke students ka apna attendance register. Login nahi, server nahi — sab kuch tumhare phone mein.",
-            style = MaterialTheme.typography.bodyLarge, color = c.ink2, textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(22.dp))
-        KCard(Modifier.fillMaxWidth()) {
-            listOf(
-                "Subjects add karo" to "Naam, code aur target %",
-                "Timetable banao" to "Har din ki classes aur lunch ka time",
-                "Roz mark karo" to "Card ko swipe karo ya buttons dabao",
-                "Bunk calculator" to "Kitni chhutti safe hai, ek nazar mein",
-            ).forEachIndexed { i, (t, s) ->
-                Row(Modifier.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Box(Modifier.size(32.dp).border(1.5.dp, c.acc, CircleShape), contentAlignment = Alignment.Center) {
-                        Text("${i + 1}", style = MaterialTheme.typography.titleSmall, color = c.acc)
+        Column(Modifier.padding(20.dp).padding(bottom = 110.dp)) {
+            KCard(Modifier.fillMaxWidth()) {
+                listOf(
+                    "Add your subjects" to "Name, code and your target %",
+                    "Build your timetable" to "Classes for each weekday, plus the lunch break",
+                    "Mark every day" to "Swipe a card or tap the buttons",
+                    "Know your limit" to "See exactly how many classes you can skip",
+                ).forEachIndexed { i, (t, s) ->
+                    Row(Modifier.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Box(Modifier.size(32.dp).border(1.5.dp, c.gold, CircleShape), contentAlignment = Alignment.Center) {
+                            Text("${i + 1}", style = MaterialTheme.typography.titleSmall, color = c.gold)
+                        }
+                        Column { Text(t, style = MaterialTheme.typography.titleSmall, color = c.ink); Text(s, style = MaterialTheme.typography.bodySmall, color = c.ink3) }
                     }
-                    Column { Text(t, style = MaterialTheme.typography.titleSmall, color = c.ink); Text(s, style = MaterialTheme.typography.bodySmall, color = c.ink3) }
                 }
             }
+            Spacer(Modifier.height(20.dp))
+            KButton("Add your first subject", { vm.tab = Tab.STATS; vm.sheet = Sheet.SubjectEdit(null) }, Modifier.fillMaxWidth(), BtnKind.PRIMARY, KIcons.Plus)
+            Spacer(Modifier.height(10.dp))
+            KButton("Try with sample data", {
+                vm.ask(com.iamhk10.kec.ConfirmRequest("Load sample data?", "Demo subjects, a timetable and some attendance will be added. You can remove it later from More \u2192 Delete all data.", "Load sample") { vm.loadSample() })
+            }, Modifier.fillMaxWidth(), BtnKind.GHOST)
+            Spacer(Modifier.height(14.dp))
+            Text("Have a backup from the website or an older version? Import it from More \u2192 Backup & restore.", style = MaterialTheme.typography.bodySmall, color = c.ink3, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         }
-        Spacer(Modifier.height(20.dp))
-        KButton("Pehla subject add karo", { vm.tab = Tab.STATS; vm.sheet = Sheet.SubjectEdit(null) }, Modifier.fillMaxWidth(), BtnKind.PRIMARY, KIcons.Plus)
-        Spacer(Modifier.height(10.dp))
-        KButton("Sample data se try karo", {
-            vm.ask(com.iamhk10.kec.ConfirmRequest("Sample data load karein?", "Demo subjects, timetable aur kuch attendance bhar jayegi. Baad mein More → Reset se hata sakte ho.", "Load sample") { vm.loadSample() })
-        }, Modifier.fillMaxWidth(), BtnKind.GHOST)
-        Spacer(Modifier.height(14.dp))
-        Text("Pehle se backup hai (website ya purana app)? More → Backup & restore se import karo.", style = MaterialTheme.typography.bodySmall, color = c.ink3, textAlign = TextAlign.Center)
     }
 }

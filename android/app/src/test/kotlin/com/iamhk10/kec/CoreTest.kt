@@ -181,13 +181,34 @@ class CoreTest {
 
     @Test fun extraClass() {
         val f = fixture()
-        val sunday = LocalDate.of(2026, 12, 20)
-        assertFalse(Core.dayPlan(f.db, sunday).working)
-        var db = Core.addExtra(f.db, sunday, f.m.id, Status.P, 1, 540, 600)
+        val saturday = LocalDate.of(2026, 12, 19)
+        val off = f.db.copy(settings = f.db.settings.copy(days = listOf(1, 2, 3, 4, 5)))
+        assertFalse(Core.dayPlan(off, saturday).working)
+        var db = Core.addExtra(off, saturday, f.m.id, Status.P, 1, 540, 600)
         assertEquals(1, Core.summary(db).per[f.m.id]!!.att)
-        db = Core.setStatus(db, sunday, Core.dayPlan(db, sunday).items[0], null)
+        db = Core.setStatus(db, saturday, Core.dayPlan(db, saturday).items[0], null)
         assertEquals(0, Core.summary(db).per[f.m.id]!!.tot)
-        assertFalse(db.records.containsKey(sunday))
+        assertFalse(db.records.containsKey(saturday))
+    }
+
+    @Test fun sundayIsAlwaysAHoliday() {
+        val f = fixture()
+        val sunday = LocalDate.of(2026, 12, 20)
+        val withSunday = f.db.copy(settings = f.db.settings.copy(days = listOf(0, 1, 2, 3, 4, 5, 6)))
+        assertFalse(Core.isWorking(withSunday, sunday))
+        val plan = Core.dayPlan(withSunday, sunday)
+        assertTrue(plan.sunday); assertTrue(plan.items.isEmpty())
+        // nothing can be changed on a Sunday
+        assertEquals(withSunday, Core.addExtra(withSunday, sunday, f.m.id, Status.P, 1, 540, 600))
+        assertEquals(withSunday, Core.setHoliday(withSunday, sunday, "x"))
+        assertEquals(withSunday, Core.setNote(withSunday, sunday, "x"))
+        assertEquals(DayStatus.HOLIDAY, Core.dayStatus(withSunday, sunday))
+        // holiday ranges skip it
+        val (db, n) = Core.holidayRange(withSunday, LocalDate.of(2026, 12, 19), LocalDate.of(2026, 12, 21), "Fest", false)
+        assertEquals(2, n); assertFalse(db.records.containsKey(sunday))
+        // importing days:[0..6] drops Sunday
+        val d = com.iamhk10.kec.core.Backup.sanitize(org.json.JSONObject("{\"settings\":{\"days\":[0,1,2]}}"))
+        assertEquals(listOf(1, 2), d.settings.days)
     }
 
     @Test fun markAllOnlyTouchesUnmarked() {

@@ -34,7 +34,14 @@ class KecColors(
     val acc: Color,
     val onAcc: Color,
     val dark: Boolean,
+    val gold: Color,
+    val heroTop: Color,
+    val heroBottom: Color,
+    val heroFg: Color,
 ) {
+    val hero: androidx.compose.ui.graphics.Brush get() = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(heroTop, heroBottom))
+    val heroSoft: Color get() = heroFg.copy(alpha = 0.14f)
+    val heroDim: Color get() = heroFg.copy(alpha = 0.72f)
     val accSoft: Color get() = acc.copy(alpha = if (dark) 0.18f else 0.12f)
 }
 
@@ -53,24 +60,30 @@ fun accentColor(accent: Accent, amoled: Boolean): Color = when (accent) {
     Accent.PLUM -> if (amoled) Color(0xFFCF92DE) else Color(0xFF6B2D7A)
 }
 
+private fun mix(a: Color, b: Color, t: Float) = androidx.compose.ui.graphics.lerp(a, b, t)
+
 fun colorsFor(theme: ThemeMode, accent: Accent): KecColors {
     val amoled = theme == ThemeMode.AMOLED
     val acc = accentColor(accent, amoled)
     return if (!amoled) {
         KecColors(
-            bg = Color(0xFFF5F0E4), surface = Color(0xFFFFFCF5), surface2 = Color(0xFFF0E9D9),
-            line = Color(0xFFE0D6C0), line2 = Color(0xFFCDBF9F),
-            ink = Color(0xFF1D1B16), ink2 = Color(0xFF5A5446), ink3 = Color(0xFF8A826F),
-            ok = Color(0xFF2D7A4D), bad = Color(0xFFB23A30), warn = Color(0xFFA8700F), duty = Color(0xFF2F5FA8),
+            bg = Color(0xFFF4F0E6), surface = Color(0xFFFFFDF9), surface2 = Color(0xFFF0EADC),
+            line = Color(0xFFE6DECB), line2 = Color(0xFFD3C8AE),
+            ink = Color(0xFF16171B), ink2 = Color(0xFF55524A), ink3 = Color(0xFF8A8678),
+            ok = Color(0xFF2A7A4F), bad = Color(0xFFB03A30), warn = Color(0xFFA8700F), duty = Color(0xFF2F5FA8),
             acc = acc, onAcc = Color.White, dark = false,
+            gold = Color(0xFFB08A3E),
+            heroTop = mix(acc, Color.Black, 0.5f), heroBottom = mix(acc, Color.Black, 0.12f), heroFg = Color(0xFFFFFBF1),
         )
     } else {
         KecColors(
-            bg = Color(0xFF000000), surface = Color(0xFF0B0B0A), surface2 = Color(0xFF151513),
-            line = Color(0xFF242421), line2 = Color(0xFF35342F),
-            ink = Color(0xFFEFE9DB), ink2 = Color(0xFFAAA395), ink3 = Color(0xFF6F6A5E),
+            bg = Color(0xFF000000), surface = Color(0xFF0B0B0C), surface2 = Color(0xFF151516),
+            line = Color(0xFF232324), line2 = Color(0xFF343436),
+            ink = Color(0xFFF0EBDD), ink2 = Color(0xFFA9A394), ink3 = Color(0xFF6E6A5F),
             ok = Color(0xFF5CC687), bad = Color(0xFFF0705F), warn = Color(0xFFE6A94C), duty = Color(0xFF77A3EE),
             acc = acc, onAcc = Color.Black, dark = true,
+            gold = Color(0xFFE3B866),
+            heroTop = mix(acc, Color.Black, 0.80f), heroBottom = mix(acc, Color.Black, 0.92f), heroFg = Color(0xFFF0EBDD),
         )
     }
 }

@@ -54,10 +54,10 @@ import java.time.LocalDate
 @Composable
 fun StatsScreen(vm: KecViewModel, today: LocalDate) {
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader(vm, "Subjects", "Hisaab-kitaab") {
-            KIconButton(KIcons.Plus, "Subject add karo", { vm.sheet = Sheet.SubjectEdit(null) }, tint = KecTheme.c.acc)
+        ScreenHeader(vm, "Subjects", "Attendance") {
+            KIconButton(KIcons.Plus, "Add subject", { vm.sheet = Sheet.SubjectEdit(null) }, tint = KecTheme.c.heroFg)
         }
-        Box(Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
+        Box(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
             SegmentedControl(
                 listOf("Subjects", "Calendar", "Insights"), vm.statsView.ordinal, { vm.statsView = StatsView.entries[it] },
                 icons = listOf(KIcons.List, KIcons.Cal, KIcons.Chart),
@@ -104,13 +104,13 @@ private fun SubjectsView(vm: KecViewModel, today: LocalDate) {
     val sum = Core.summary(db)
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 130.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 130.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (db.subjects.isEmpty()) {
             item {
-                EmptyState("Koi subject nahi", "Apne semester ke subjects add karo — naam, code aur apna target %.") {
-                    KButton("Subject add karo", { vm.sheet = Sheet.SubjectEdit(null) }, kind = BtnKind.PRIMARY, icon = KIcons.Plus)
+                EmptyState("No subjects yet", "Add this semester's subjects \u2014 name, code and your own target %.") {
+                    KButton("Add a subject", { vm.sheet = Sheet.SubjectEdit(null) }, kind = BtnKind.PRIMARY, icon = KIcons.Plus)
                 }
             }
             return@LazyColumn
@@ -121,7 +121,7 @@ private fun SubjectsView(vm: KecViewModel, today: LocalDate) {
             SubjectCard(s, sum.per.getValue(s.id)) { vm.sheet = Sheet.SubjectDetail(s.id) }
         }
         item {
-            KButton("Naya subject", { vm.sheet = Sheet.SubjectEdit(null) }, Modifier.fillMaxWidth(), BtnKind.GHOST, KIcons.Plus)
+            KButton("New subject", { vm.sheet = Sheet.SubjectEdit(null) }, Modifier.fillMaxWidth(), BtnKind.GHOST, KIcons.Plus)
         }
     }
 }
@@ -133,7 +133,7 @@ private fun OverallCard(vm: KecViewModel, st: Stat, today: LocalDate) {
     val a = st.advice
     KCard(Modifier.fillMaxWidth(), padding = PaddingValues(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            Ring(st.pct, st.target, 112.dp, 11.dp, caption = "overall", numberSize = 24)
+            Ring(st.pct, st.target, 118.dp, 12.dp, caption = "overall", numberSize = 25)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(adviceText(a), style = MaterialTheme.typography.titleSmall, color = c.ink)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -142,7 +142,7 @@ private fun OverallCard(vm: KecViewModel, st: Stat, today: LocalDate) {
                     if (st.c > 0) KChip("${st.c} C", Tone.NEUTRAL)
                     if (st.d > 0) KChip("${st.d} D", Tone.DUTY)
                 }
-                Text("${st.att} / ${st.tot} classes · target ${st.target}%", style = MaterialTheme.typography.bodySmall, color = c.ink3)
+                Text("${st.att} of ${st.tot} classes \u00b7 target ${st.target}%", style = MaterialTheme.typography.bodySmall, color = c.ink3)
             }
         }
         val proj = Core.projection(db, null, today)
@@ -151,8 +151,8 @@ private fun OverallCard(vm: KecViewModel, st: Stat, today: LocalDate) {
             Box(Modifier.fillMaxWidth().height(1.dp).dashedTop(c.line2))
             Spacer(Modifier.height(10.dp))
             Text(
-                if (!proj.reachable) "Semester end tak ${proj.rem} classes baaki hain — sab attend karke bhi ${st.target}% nahi ban payega."
-                else "Semester end tak ${proj.rem} classes baaki: max ${proj.canMiss} chhod sakte ho, ${proj.mustAttend} attend karni hongi.",
+                if (!proj.reachable) "${proj.rem} classes left this semester \u2014 even attending all of them won't reach ${st.target}%."
+                else "${proj.rem} classes left this semester: you can skip at most ${proj.canMiss} and must attend ${proj.mustAttend}.",
                 style = MaterialTheme.typography.bodySmall, color = c.ink2,
             )
         }
@@ -188,6 +188,7 @@ private fun SubjectCard(s: Subject, st: Stat, onClick: () -> Unit) {
 
 // ====================================================================== calendar
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun CalendarView(vm: KecViewModel, today: LocalDate) {
     val db = vm.db
@@ -204,21 +205,21 @@ private fun CalendarView(vm: KecViewModel, today: LocalDate) {
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                KIconButton(KIcons.Left, "Pichhla mahina", { vm.calMonth = first.minusMonths(1) })
+                KIconButton(KIcons.Left, "Previous month", { vm.calMonth = first.minusMonths(1) })
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(MONTHS_LONG[first.monthValue - 1] + " " + first.year, style = MaterialTheme.typography.titleLarge, color = c.ink)
                     Text(
-                        if (rs.tot > 0) "${Core.fmtPct(rs.pct)} · ${rs.p}P ${rs.a}A" else "Is mahine koi mark nahi",
+                        if (rs.tot > 0) "${Core.fmtPct(rs.pct)} · ${rs.p}P ${rs.a}A" else "Nothing marked this month",
                         style = MaterialTheme.typography.bodySmall, color = c.ink3,
                     )
                 }
-                KIconButton(KIcons.Right, "Agla mahina", { vm.calMonth = first.plusMonths(1) })
+                KIconButton(KIcons.Right, "Next month", { vm.calMonth = first.plusMonths(1) })
             }
         }
         item {
             KCard(Modifier.fillMaxWidth(), padding = PaddingValues(10.dp)) {
                 Row(Modifier.fillMaxWidth()) {
-                    Core.DAY_SHORT.forEach { Text(it.take(2), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = c.ink3, textAlign = TextAlign.Center) }
+                    Core.DAY_SHORT.forEach { Text(it.take(1), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = c.ink3, textAlign = TextAlign.Center) }
                 }
                 Spacer(Modifier.height(6.dp))
                 val rows = (lead + len + 6) / 7
@@ -238,12 +239,12 @@ private fun CalendarView(vm: KecViewModel, today: LocalDate) {
             }
         }
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
-                Legend("Poora", c.ok); Legend("Aadha", c.warn); Legend("Absent", c.bad); Legend("Holiday", c.duty); Legend("Cancel", c.ink3)
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Legend("Sunday", c.gold); Legend("Full", c.ok); Legend("Partial", c.warn); Legend("Absent", c.bad); Legend("Holiday", c.duty); Legend("Cancelled", c.ink3)
             }
         }
         item {
-            KButton("Aaj pe jao", { vm.calMonth = today.withDayOfMonth(1) }, Modifier.fillMaxWidth(), BtnKind.GHOST, small = true)
+            KButton("Jump to today", { vm.calMonth = today.withDayOfMonth(1) }, Modifier.fillMaxWidth(), BtnKind.GHOST, small = true)
         }
     }
 }
@@ -269,18 +270,19 @@ private fun CalCell(d: LocalDate, today: LocalDate, status: DayStatus?, working:
         null -> null
     }
     val isToday = d == today
+    val sunday = Core.isSunday(d)
     Box(
         Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
-            .background(col?.copy(alpha = 0.18f) ?: Color.Transparent)
+            .background(if (sunday) c.gold.copy(alpha = 0.08f) else col?.copy(alpha = 0.18f) ?: Color.Transparent)
             .then(if (isToday) Modifier.border(2.dp, c.acc, RoundedCornerShape(12.dp)) else Modifier)
             .bounceClick(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             "${d.dayOfMonth}", style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
-            color = if (!working && status == null) c.ink3.copy(alpha = 0.6f) else c.ink,
+            color = if (sunday) c.gold else if (!working && status == null) c.ink3.copy(alpha = 0.6f) else c.ink,
         )
-        if (col != null) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).size(5.dp).clip(CircleShape).background(col))
+        if (col != null && !sunday) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).size(5.dp).clip(CircleShape).background(col))
     }
 }
 
@@ -306,14 +308,14 @@ private fun InsightsView(vm: KecViewModel, today: LocalDate) {
     ) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MiniStat("Streak", "$streak", plural(streak, "din", "din") + " bina absent", Tone.OK, Modifier.weight(1f))
-                MiniStat("7 din", Core.fmtPct(week.pct), "${week.p}P · ${week.a}A", if ((week.pct ?: 100.0) >= db.settings.target) Tone.OK else Tone.BAD, Modifier.weight(1f))
-                MiniStat("30 din", Core.fmtPct(month.pct), "${month.p}P · ${month.a}A", if ((month.pct ?: 100.0) >= db.settings.target) Tone.OK else Tone.BAD, Modifier.weight(1f))
+                MiniStat("Streak", "$streak", plural(streak, "day") + " without an absence", Tone.OK, Modifier.weight(1f))
+                MiniStat("7 days", Core.fmtPct(week.pct), "${week.p}P · ${week.a}A", if ((week.pct ?: 100.0) >= db.settings.target) Tone.OK else Tone.BAD, Modifier.weight(1f))
+                MiniStat("30 days", Core.fmtPct(month.pct), "${month.p}P · ${month.a}A", if ((month.pct ?: 100.0) >= db.settings.target) Tone.OK else Tone.BAD, Modifier.weight(1f))
             }
         }
         item {
             KCard(Modifier.fillMaxWidth()) {
-                SectionTitle("Kis din zyada miss")
+                SectionTitle("Most missed weekday")
                 Row(Modifier.fillMaxWidth().height(120.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
                     val worst = Core.mostMissedWeekday(db)?.first
                     for (i in 0..6) {
@@ -325,14 +327,14 @@ private fun InsightsView(vm: KecViewModel, today: LocalDate) {
                                     .background(if (i == worst) c.bad else c.acc.copy(alpha = if (misses[i] == 0) 0.15f else 0.55f)),
                             )
                             Spacer(Modifier.height(4.dp))
-                            Text(Core.DAY_SHORT[i].take(2), style = MaterialTheme.typography.labelSmall, color = if (i == worst) c.bad else c.ink2)
+                            Text(Core.DAY_SHORT[i].take(1), style = MaterialTheme.typography.labelSmall, color = if (i == worst) c.bad else c.ink2)
                         }
                     }
                 }
                 val worst = Core.mostMissedWeekday(db)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    if (worst != null) "${Core.DAY_NAMES[worst.first]} ko sabse zyada (${worst.second}) classes miss hui hain." else "Abhi pattern batane layak data nahi hai.",
+                    if (worst != null) "You miss the most classes on ${Core.DAY_NAMES[worst.first]}s (${worst.second} so far)." else "Not enough data to show a pattern yet.",
                     style = MaterialTheme.typography.bodySmall, color = c.ink2,
                 )
             }
@@ -340,7 +342,7 @@ private fun InsightsView(vm: KecViewModel, today: LocalDate) {
         if (ranked.isNotEmpty()) {
             item {
                 KCard(Modifier.fillMaxWidth()) {
-                    SectionTitle("Sabse kamzor → sabse mazboot")
+                    SectionTitle("Weakest to strongest")
                     ranked.forEachIndexed { i, (s, st) ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).bounceClick { vm.sheet = Sheet.SubjectDetail(s.id) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("${i + 1}", style = MaterialTheme.typography.labelLarge, color = c.ink3, modifier = Modifier.width(18.dp))
@@ -353,19 +355,30 @@ private fun InsightsView(vm: KecViewModel, today: LocalDate) {
             }
         }
         item {
+            val trend = overallTrend(db)
+            KCard(Modifier.fillMaxWidth()) {
+                SectionTitle("Overall trend")
+                if (trend.size >= 2) {
+                    Sparkline(trend, db.settings.target)
+                    Spacer(Modifier.height(6.dp))
+                    Text("Running attendance across all subjects. The dashed line is your ${db.settings.target}% target.", style = MaterialTheme.typography.bodySmall, color = c.ink3)
+                } else Text("Mark a few days and your trend will appear here.", style = MaterialTheme.typography.bodyMedium, color = c.ink2)
+            }
+        }
+        item {
             val proj = Core.projection(db, null, today)
             KCard(Modifier.fillMaxWidth()) {
-                SectionTitle("Semester ka anuman")
+                SectionTitle("Semester outlook")
                 if (proj == null) {
-                    Text("More → Semester dates mein semester ka end date daalo, tab yahan dikhega ki aage kitni classes chhod sakte ho.", style = MaterialTheme.typography.bodyMedium, color = c.ink2)
+                    Text("Set the semester end date in More \u2192 Attendance rules to see how many of the remaining classes you can skip.", style = MaterialTheme.typography.bodyMedium, color = c.ink2)
                 } else {
-                    Text("${proj.rem} classes baaki", style = MaterialTheme.typography.titleMedium, color = c.ink)
+                    Text("${proj.rem} classes left", style = MaterialTheme.typography.titleMedium, color = c.ink)
                     Spacer(Modifier.height(4.dp))
-                    Text("Sab attend karo → ${Core.fmtPct(proj.finalIfAll)}", style = MaterialTheme.typography.bodyMedium, color = c.ok)
-                    Text("Sab chhod do → ${Core.fmtPct(proj.finalIfNone)}", style = MaterialTheme.typography.bodyMedium, color = c.bad)
+                    Text("Attend everything \u2192 ${Core.fmtPct(proj.finalIfAll)}", style = MaterialTheme.typography.bodyMedium, color = c.ok)
+                    Text("Skip everything \u2192 ${Core.fmtPct(proj.finalIfNone)}", style = MaterialTheme.typography.bodyMedium, color = c.bad)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        if (proj.reachable) "${proj.target}% ke liye max ${proj.canMiss} chhod sakte ho." else "${proj.target}% ab possible nahi.",
+                        if (proj.reachable) "To stay at ${proj.target}% you can skip at most ${proj.canMiss}." else "${proj.target}% is no longer reachable.",
                         style = MaterialTheme.typography.bodySmall, color = c.ink2,
                     )
                 }
@@ -382,4 +395,17 @@ private fun MiniStat(label: String, value: String, sub: String, tone: Tone, modi
         Text(value, style = MaterialTheme.typography.headlineSmall, color = toneColor(tone))
         Text(sub, style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp), color = c.ink3, maxLines = 2)
     }
+}
+
+private fun overallTrend(db: com.iamhk10.kec.core.Db): List<Double> {
+    var att = db.subjects.sumOf { it.baseAtt }
+    var tot = db.subjects.sumOf { it.baseTot }
+    val out = ArrayList<Double>()
+    for (d in db.records.keys.sorted()) {
+        val dc = Core.dayCounts(db, d)
+        if (dc.holiday || dc.p + dc.a == 0) continue
+        att += dc.p; tot += dc.p + dc.a
+        if (tot > 0) out.add(att * 100.0 / tot)
+    }
+    return out
 }
