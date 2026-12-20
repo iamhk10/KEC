@@ -1,0 +1,293 @@
+package com.iamhk10.kec.core
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.Instant
+import java.time.LocalDate
+
+data class ImportResult(
+    val ok: Boolean,
+    val error: String? = null,
+    val db: Db? = null,
+    val counts: Counts? = null,
+    val newer: Boolean = false,
+)
+
+/**
+ * JSON <-> [Db]. The format is the same as the KEC website's backup, so a backup made on either side
+ * imports on the other. [sanitize] turns ANY input into a valid Db (drops orphans, clamps bad values).
+ */
+object Backup {
+    const val APP = "KEC"
+    const val VERSION = 1
+
+    private val TIME = Regex("^(\\d{1,2}):(\\d{2})$")
+    private val DATE = Regex("^\\d{4}-\\d{2}-\\d{2}$")
+    private val HEX = Regex("^#[0-9a-fA-F]{6}$")
+
+    // ---------------------------------------------------------------- helpers
+
+    private fun str(o: Any?, max: Int): String = if (o is String) o.trim().take(max) else ""
+
+    fun parseTime(o: Any?): Int? {
+        if (o !is String) return null
+        val m = TIME.matchEntire(o) ?: return null
+        val h = m.groupValues[1].toInt()
+        val mm = m.groupValues[2].toInt()
+        return if (h < 24 && mm < 60) h * 60 + mm else null
+    }
+
+    fun timeStr(min: Int): String = String.format("%02d:%02d", min / 60, min % 60)
+
+    fun parseDate(o: Any?): LocalDate? {
+        if (o !is String || !DATE.matches(o)) return null
+        return try { LocalDate.parse(o) } catch (e: Exception) { null }
+    }
+
+    private fun num(o: JSONObject, key: String): Double? {
+        if (!o.has(key) || o.isNull(key)) return null
+        return when (val v = o.get(key)) {
+            is Number -> v.toDouble().takeIf { it.isFinite() }
+            is String -> v.trim().toDoubleOrNull()?.takeIf { it.isFinite() }
+            else -> null
+        }
+    }
+
+    private fun round(d: Double): Int = Math.round(d).toInt()
+
+    private fun boolOr(o: JSONObject, key: String, def: Boolean): Boolean =
+        if (!o.has(key) || o.isNull(key)) def else (o.opt(key) as? Boolean ?: def)
+
+    // ---------------------------------------------------------------- sanitize (read)
+
+    fun sanitize(raw: JSONObject?): Db {
+        if (raw == null) return Db()
+        val s = raw.optJSONObject("settings") ?: JSONObject()
+        var st = Settings()
+
+        st = st.copy(theme = if (s.optString("theme") == "amoled") ThemeMode.AMOLED else ThemeMode.LIGHT)
+        st = st.copy(accent = Accent.of(s.optString("accent")) ?: Accent.INK)
+        st = st.copy(target = num(s, "target")?.let { round(it) }?.takeIf { it >= 1 }?.coerceIn(1, 100) ?: 75)
+
+        val l = s.optJSONObject("lunch")
+        if (l != null) {
+            var lunch = Lunch(on = boolOr(l, "on", true))
+            parseTime(l.opt("start"))?.let { lunch = lunch.copy(start = it) }
+            parseTime(l.opt("end"))?.let { lunch = lunch.copy(end = it) }
+            if (lunch.end <= lunch.start) lunch = lunch.copy(start = 13 * 60, end = 13 * 60 + 45)
+            st = st.copy(lunch = lunch)
+        }
+
+        s.optJSONArray("days")?.let { arr ->
+            val ds = (0 until arr.length()).mapNotNull { i ->
+                (arr.opt(i) as? Number)?.toDouble()?.takeIf { it == Math.floor(it) && it in 0.0..6.0 }?.toInt()
+            }.distinct().sorted()
+            if (ds.isNotEmpty()) st = st.copy(days = ds)
+        }
+
+        val ss = parseDate(s.opt("semStart"))
+        var se = parseDate(s.opt("semEnd"))
+        if (ss != null && se != null && se.isBefore(ss)) se = null
+        st = st.copy(semStart = ss, semEnd = se)
+        st = st.copy(periodLen = num(s, "periodLen")?.let { round(it) }?.coerceIn(20, 180) ?: 50)
+        st = st.copy(
+            dutyCounts = boolOr(s, "dutyCounts", true),
+            h24 = s.opt("h24") == true,
+            anim = boolOr(s, "anim", true),
+            haptics = boolOr(s, "haptics", true),
+            name = str(s.opt("name"), 40),
+            lastBackup = num(s, "lastBackup")?.toLong()?.takeIf { it > 0 } ?: 0L,
+            created = num(s, "created")?.toLong()?.takeIf { it > 0 } ?: System.currentTimeMillis(),
+            remindDaily = boolOr(s, "remindDaily", false),
+            remindDailyAt = parseTime(s.opt("remindDailyAt")) ?: (17 * 60),
+            remindClass = boolOr(s, "remindClass", false),
+            remindClassBefore = num(s, "remindClassBefore")?.let { round(it) }?.coerceIn(1, 120) ?: 10,
+        )
+
+        // subjects
+        val seen = HashSet<String>()
+        val subjects = ArrayList<Subject>()
+        val subArr = raw.optJSONArray("subjects")
+        if (subArr != null) {
+            for (i in 0 until subArr.length()) {
+                if (subjects.size >= Core.MAX_SUBJECTS) break
+                val x = subArr.optJSONObject(i) ?: continue
+                val name = str(x.opt("name"), 50)
+                if (name.isEmpty()) continue
+                var id = str(x.opt("id"), 40).ifEmpty { Core.uid() }
+                if (id in seen) id = Core.uid()
+                seen.add(id)
+                val color = (x.opt("color") as? String)?.takeIf { HEX.matches(it) }
+                    ?: Core.SUBJECT_COLORS[subjects.size % Core.SUBJECT_COLORS.size]
+                val bt = maxOf(0, Math.floor(num(x, "baseTot") ?: 0.0).toInt())
+                val ba = minOf(maxOf(0, Math.floor(num(x, "baseAtt") ?: 0.0).toInt()), bt)
+                subjects.add(
+                    Subject(
+                        id = id, name = name, code = str(x.opt("code"), 14), teacher = str(x.opt("teacher"), 40),
+                        color = color, target = num(x, "target")?.let { round(it) }?.takeIf { it >= 1 }?.coerceIn(1, 100),
+                        baseAtt = ba, baseTot = bt,
+                    ),
+                )
+            }
+        }
+
+        // timetable
+        val ttObj = raw.optJSONObject("timetable")
+        val entryIds = HashSet<String>()
+        val tt = LinkedHashMap<Int, List<Entry>>()
+        for (d in 0..6) {
+            val arr = ttObj?.optJSONArray(d.toString())
+            val list = ArrayList<Entry>()
+            if (arr != null) {
+                for (i in 0 until arr.length()) {
+                    val e = arr.optJSONObject(i) ?: continue
+                    val sid = e.opt("sid") as? String ?: continue
+                    if (sid !in seen) continue
+                    val a = parseTime(e.opt("start")) ?: continue
+                    val b = parseTime(e.opt("end")) ?: continue
+                    if (b <= a) continue
+                    var id = str(e.opt("id"), 40).ifEmpty { Core.uid() }
+                    if (id in entryIds) id = Core.uid()
+                    entryIds.add(id)
+                    list.add(Entry(id, sid, a, b, str(e.opt("room"), 20), Core.weight(num(e, "w")?.toInt())))
+                }
+            }
+            tt[d] = list.sortedBy { it.start }
+        }
+
+        // records
+        val recs = LinkedHashMap<LocalDate, DayRecord>()
+        val recObj = raw.optJSONObject("records")
+        if (recObj != null) {
+            for (key in recObj.keys()) {
+                val date = parseDate(key) ?: continue
+                val r = recObj.optJSONObject(key) ?: continue
+                val slots = LinkedHashMap<String, Slot>()
+                val so = r.optJSONObject("slots")
+                if (so != null) {
+                    for (k in so.keys()) {
+                        if (k.length > 40) continue
+                        val it = so.optJSONObject(k) ?: continue
+                        val sid = it.opt("sid") as? String ?: continue
+                        if (sid !in seen) continue
+                        val rawSt = it.opt("st") as? String ?: continue
+                        val status = if (rawSt.isEmpty()) null else (Status.of(rawSt) ?: continue)
+                        slots[k] = Slot(sid, status, Core.weight(num(it, "w")?.toInt()), parseTime(it.opt("start")), parseTime(it.opt("end")))
+                    }
+                }
+                val extras = ArrayList<Extra>()
+                val ea = r.optJSONArray("extras")
+                if (ea != null) {
+                    for (i in 0 until ea.length()) {
+                        val it = ea.optJSONObject(i) ?: continue
+                        val sid = it.opt("sid") as? String ?: continue
+                        if (sid !in seen) continue
+                        val status = Status.of(it.opt("st") as? String) ?: continue
+                        extras.add(
+                            Extra(
+                                str(it.opt("id"), 40).ifEmpty { Core.uid() }, sid, status,
+                                Core.weight(num(it, "w")?.toInt()), parseTime(it.opt("start")), parseTime(it.opt("end")),
+                            ),
+                        )
+                    }
+                }
+                val h = r.opt("holiday")
+                val holiday = when {
+                    h is String -> str(h, 60)
+                    h == true -> "Holiday"
+                    else -> ""
+                }
+                val rec = DayRecord(slots, extras, str(r.opt("note"), 300), holiday)
+                if (!rec.isEmpty) recs[date] = rec
+            }
+        }
+        return Db(st, subjects, tt, recs)
+    }
+
+    // ---------------------------------------------------------------- write
+
+    fun toJson(db: Db): JSONObject {
+        val s = db.settings
+        val settings = JSONObject()
+            .put("theme", if (s.theme == ThemeMode.AMOLED) "amoled" else "light")
+            .put("accent", s.accent.id)
+            .put("target", s.target)
+            .put("lunch", JSONObject().put("on", s.lunch.on).put("start", timeStr(s.lunch.start)).put("end", timeStr(s.lunch.end)))
+            .put("days", JSONArray(s.days))
+            .put("semStart", s.semStart?.toString() ?: "")
+            .put("semEnd", s.semEnd?.toString() ?: "")
+            .put("periodLen", s.periodLen)
+            .put("dutyCounts", s.dutyCounts)
+            .put("h24", s.h24)
+            .put("anim", s.anim)
+            .put("haptics", s.haptics)
+            .put("name", s.name)
+            .put("lastBackup", s.lastBackup)
+            .put("created", s.created)
+            .put("remindDaily", s.remindDaily)
+            .put("remindDailyAt", timeStr(s.remindDailyAt))
+            .put("remindClass", s.remindClass)
+            .put("remindClassBefore", s.remindClassBefore)
+
+        val subjects = JSONArray()
+        for (x in db.subjects) {
+            subjects.put(
+                JSONObject().put("id", x.id).put("name", x.name).put("code", x.code).put("teacher", x.teacher)
+                    .put("color", x.color).put("target", x.target ?: JSONObject.NULL)
+                    .put("baseAtt", x.baseAtt).put("baseTot", x.baseTot),
+            )
+        }
+
+        val tt = JSONObject()
+        for (d in 0..6) {
+            val arr = JSONArray()
+            for (e in db.timetable[d].orEmpty()) {
+                arr.put(
+                    JSONObject().put("id", e.id).put("sid", e.sid).put("start", timeStr(e.start)).put("end", timeStr(e.end))
+                        .put("room", e.room).put("w", e.w),
+                )
+            }
+            tt.put(d.toString(), arr)
+        }
+
+        val records = JSONObject()
+        for (date in db.records.keys.sorted()) {
+            val r = db.records.getValue(date)
+            val slots = JSONObject()
+            for ((k, v) in r.slots) {
+                slots.put(
+                    k,
+                    JSONObject().put("sid", v.sid).put("st", v.st?.code ?: "").put("w", v.w)
+                        .put("start", v.start?.let { timeStr(it) } ?: "").put("end", v.end?.let { timeStr(it) } ?: ""),
+                )
+            }
+            val extras = JSONArray()
+            for (e in r.extras) {
+                extras.put(
+                    JSONObject().put("id", e.id).put("sid", e.sid).put("st", e.st.code).put("w", e.w)
+                        .put("start", e.start?.let { timeStr(it) } ?: "").put("end", e.end?.let { timeStr(it) } ?: ""),
+                )
+            }
+            records.put(date.toString(), JSONObject().put("slots", slots).put("extras", extras).put("note", r.note).put("holiday", r.holiday))
+        }
+
+        return JSONObject().put("app", APP).put("v", VERSION).put("settings", settings)
+            .put("subjects", subjects).put("timetable", tt).put("records", records)
+    }
+
+    /** Compact JSON used for the app's own storage. */
+    fun toStorage(db: Db): String = toJson(db).toString()
+
+    /** Pretty JSON for the user-facing backup file (same envelope as the website's backup). */
+    fun export(db: Db): String =
+        JSONObject().put("app", APP).put("v", VERSION).put("exportedAt", Instant.now().toString()).put("data", toJson(db)).toString(1)
+
+    fun parseImport(text: String): ImportResult {
+        val j = try { JSONObject(text.trim()) } catch (e: Exception) { return ImportResult(false, "File/text valid JSON nahi hai.") }
+        val src = j.optJSONObject("data") ?: j
+        val looksRight = src.optJSONArray("subjects") != null || src.optJSONObject("timetable") != null || src.optJSONObject("records") != null
+        if (!looksRight || (j.has("app") && j.optString("app") != APP)) return ImportResult(false, "Ye KEC ka backup nahi lagta.")
+        val db = sanitize(src)
+        return ImportResult(true, null, db, Core.counts(db), j.optInt("v", 0) > VERSION)
+    }
+}

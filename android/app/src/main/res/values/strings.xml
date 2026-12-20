@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">KEC</string>
+    <string name="widget_desc">Attendance at a glance</string>
+</resources>
