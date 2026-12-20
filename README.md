@@ -4,6 +4,7 @@
 
 ## Android app
 
+- English-only UI, premium gradient look; **Sunday is always a weekly holiday** (nothing can be marked or changed on it)
 - Timeline-style **Today** screen: date ribbon + swipe between days, **swipe right = Present, swipe left = Absent**, Cancel / Duty leave / Substitute from the class menu
 - Floating dock navigation: Today · Timetable · Subjects (list, calendar, insights) · Calc · More
 - Same maths as the website (safe bunk, recovery, what-if, one-day bunk planner, semester projection)
