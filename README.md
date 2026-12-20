@@ -1,5 +1,34 @@
 # KEC — Attendance Tracker
 
+> **v2 — native Android app (Kotlin + Jetpack Compose)** lives in [`android/`](android/). The original website (PWA) is still in the repo root and keeps working.
+
+## Android app
+
+- Timeline-style **Today** screen: date ribbon + swipe between days, **swipe right = Present, swipe left = Absent**, Cancel / Duty leave / Substitute from the class menu
+- Floating dock navigation: Today · Timetable · Subjects (list, calendar, insights) · Calc · More
+- Same maths as the website (safe bunk, recovery, what-if, one-day bunk planner, semester projection)
+- **Reminders** (daily "mark attendance" + "class starts in N min") — local notifications, no server
+- **Home-screen widget** — overall %, safe bunk, today's classes (follows Light / AMOLED)
+- Backup: export / import file (system file picker), share, copy / paste, CSV. **Compatible with the website's backup JSON**
+- Light + AMOLED, 5 accents, serif only, no login, no internet permission
+
+### Get the APK
+
+Every push to `main` builds the app on GitHub Actions and publishes it to the **`latest`** release (`KEC.apk`).
+Download it on your phone and install (allow "install unknown apps" for your browser once).
+The APK is signed with a debug key, so to update later install the newer APK over it (same key) — or export a backup first if you ever uninstall.
+
+### Build yourself
+
+```bash
+cd android
+gradle testDebugUnitTest assembleRelease     # Gradle 8.11+, JDK 17, Android SDK 35
+```
+
+---
+
+# Website (PWA)
+
 A free, no-login, offline-first attendance tracker for **Katihar Engineering College, Katihar** students.
 Everything is stored on the device (browser storage). No server, no account, no tracking.
 
