@@ -76,6 +76,7 @@ import com.iamhk10.kec.ui.adviceText
 import com.iamhk10.kec.ui.adviceTone
 import com.iamhk10.kec.ui.components.*
 import com.iamhk10.kec.ui.dateLong
+import com.iamhk10.kec.ui.greeting
 import com.iamhk10.kec.ui.dateShort
 import com.iamhk10.kec.ui.parseColor
 import com.iamhk10.kec.ui.plural
