@@ -1,6 +1,7 @@
 package com.iamhk10.kec.widget
 
 import android.content.Context
+import android.content.Intent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,7 +62,7 @@ class KecWidget : GlanceAppWidget() {
         provideContent {
             Column(
                 GlanceModifier.fillMaxSize().background(ColorProvider(c.surface)).cornerRadius(22.dp).padding(14.dp)
-                    .clickable(actionStartActivity<MainActivity>()),
+                    .clickable(actionStartActivity(Intent(context, MainActivity::class.java))),
             ) {
                 Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(GlanceModifier.defaultWeight()) {

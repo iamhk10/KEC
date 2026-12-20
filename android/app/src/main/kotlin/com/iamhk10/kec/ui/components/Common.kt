@@ -346,7 +346,7 @@ private fun StepBtn(icon: ImageVector, label: String, onClick: () -> Unit) {
 }
 
 @Composable
-fun SwitchRow(title: String, hint: String?, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+fun SwitchRow(title: String, hint: String?, checked: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
     val c = KecTheme.c
     Row(
         modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 10.dp),
