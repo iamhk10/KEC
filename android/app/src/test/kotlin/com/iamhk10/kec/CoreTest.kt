@@ -271,7 +271,7 @@ class CoreTest {
         assertFalse(Core.validateEntry(f.db, 1, 660, 600, null).ok)
         assertEquals(2, Core.validateEntry(f.db, 1, 630, 660, null).warnings.size) // overlaps both morning slots
         assertEquals(0, Core.validateEntry(f.db, 1, 12 * 60, 12 * 60 + 50, null).warnings.size)
-        assertTrue(Core.validateEntry(f.db, 1, 13 * 60 + 30, 14 * 60 + 30, null).warnings.any { it.contains("Lunch") })
+        assertTrue(Core.validateEntry(f.db, 1, 13 * 60 + 30, 14 * 60 + 30, null).warnings.any { it.contains("lunch") })
     }
 
     // ---------------------------------------------------------------- projection / planner
