@@ -1,0 +1,636 @@
+package com.iamhk10.kec.ui.screens
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.focus.onFocusChanged
+import com.iamhk10.kec.KecViewModel
+import com.iamhk10.kec.Sheet
+import com.iamhk10.kec.Tab
+import com.iamhk10.kec.CalcMode
+import com.iamhk10.kec.core.AdviceState
+import com.iamhk10.kec.core.Core
+import com.iamhk10.kec.core.DayStatus
+import com.iamhk10.kec.core.ItemKind
+import com.iamhk10.kec.core.PlanItem
+import com.iamhk10.kec.core.Stat
+import com.iamhk10.kec.core.Status
+import com.iamhk10.kec.core.Subject
+import com.iamhk10.kec.ui.adviceText
+import com.iamhk10.kec.ui.adviceTone
+import com.iamhk10.kec.ui.components.*
+import com.iamhk10.kec.ui.dateLong
+import com.iamhk10.kec.ui.dateShort
+import com.iamhk10.kec.ui.parseColor
+import com.iamhk10.kec.ui.plural
+import com.iamhk10.kec.ui.theme.KecTheme
+import com.iamhk10.kec.core.ThemeMode
+import java.time.LocalDate
+import kotlin.math.abs
+import kotlin.math.max
+
+private const val RANGE = 400
+
+fun markItem(vm: KecViewModel, date: LocalDate, item: PlanItem, st: Status?) {
+    vm.commit(Core.setStatus(vm.db, date, item, st))
+}
+
+// ====================================================================== screen
+
+@Composable
+fun TodayScreen(vm: KecViewModel, today: LocalDate) {
+    val db = vm.db
+    if (db.subjects.isEmpty()) {
+        Onboarding(vm)
+        return
+    }
+    val pager = rememberPagerState(
+        initialPage = (RANGE + Core.daysBetween(today, vm.date)).coerceIn(0, 2 * RANGE),
+        pageCount = { 2 * RANGE + 1 },
+    )
+
+    // date chosen elsewhere (ribbon, picker, calendar) -> pager
+    LaunchedEffect(vm.date, today) {
+        val target = (RANGE + Core.daysBetween(today, vm.date)).coerceIn(0, 2 * RANGE)
+        if (pager.currentPage != target) {
+            if (abs(pager.currentPage - target) > 3) pager.scrollToPage(target) else pager.animateScrollToPage(target)
+        }
+    }
+    // pager swiped -> date
+    LaunchedEffect(pager, today) {
+        snapshotFlow { pager.settledPage }.collect { p ->
+            val d = today.plusDays((p - RANGE).toLong())
+            if (d != vm.date) vm.date = d
+        }
+    }
+
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        TodayHeader(vm, today)
+        DateRibbon(vm, today)
+        HorizontalPager(
+            state = pager,
+            modifier = Modifier.weight(1f),
+            beyondViewportPageCount = 0,
+            key = { it },
+        ) { page ->
+            DayPage(vm, today.plusDays((page - RANGE).toLong()), today)
+        }
+    }
+}
+
+// ====================================================================== header
+
+@Composable
+private fun TodayHeader(vm: KecViewModel, today: LocalDate) {
+    val c = KecTheme.c
+    val db = vm.db
+    val sum = remember(db) { Core.summary(db) }
+    val d = vm.date
+    val title = when (Core.daysBetween(today, d)) {
+        0 -> "Today"
+        1 -> "Tomorrow"
+        -1 -> "Yesterday"
+        else -> Core.DAY_NAMES[Core.dow(d)]
+    }
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 10.dp, top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            val hi = db.settings.name.trim().substringBefore(' ')
+            Text(
+                (if (hi.isNotEmpty() && d == today) "Hi $hi · " else "") + dateLong(d).uppercase(),
+                style = MaterialTheme.typography.labelSmall, color = c.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Text(title, style = MaterialTheme.typography.headlineLarge.copy(fontSize = 32.sp), color = c.ink)
+        }
+        Box(Modifier.bounceClick { vm.tab = Tab.STATS }) {
+            Ring(sum.overall.pct, sum.overall.target, 58.dp, 6.dp, numberSize = 13)
+        }
+        KIconButton(
+            if (c.dark) KIcons.Sun else KIcons.Moon, "Theme",
+            { vm.setSettings { it.copy(theme = if (it.theme == ThemeMode.AMOLED) ThemeMode.LIGHT else ThemeMode.AMOLED) } },
+        )
+    }
+}
+
+// ====================================================================== date ribbon
+
+@Composable
+private fun DateRibbon(vm: KecViewModel, today: LocalDate) {
+    val db = vm.db
+    val sel = vm.date
+    val idx = RANGE + Core.daysBetween(today, sel)
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = max(0, RANGE + Core.daysBetween(today, sel) - 2))
+    LaunchedEffect(sel) {
+        val first = state.firstVisibleItemIndex
+        val target = max(0, idx - 2)
+        if (abs(first - target) > 12) state.scrollToItem(target) else state.animateScrollToItem(target)
+    }
+    LazyRow(
+        state = state,
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        items(2 * RANGE + 1, key = { it }) { i ->
+            val d = today.plusDays((i - RANGE).toLong())
+            DayPill(
+                date = d, selected = d == sel, isToday = d == today, status = Core.dayStatus(db, d),
+                working = Core.isWorking(db, d), onClick = { vm.date = d },
+            )
+        }
+    }
+}
+
+@Composable
+private fun DayPill(date: LocalDate, selected: Boolean, isToday: Boolean, status: DayStatus?, working: Boolean, onClick: () -> Unit) {
+    val c = KecTheme.c
+    val bg by animateColorAsState(if (selected) c.acc else Color.Transparent, animSpec(220), label = "pill-bg")
+    val fg by animateColorAsState(if (selected) c.onAcc else c.ink, animSpec(220), label = "pill-fg")
+    val shape = RoundedCornerShape(16.dp)
+    val dot = when (status) {
+        DayStatus.FULL -> c.ok
+        DayStatus.PART -> c.warn
+        DayStatus.NONE -> c.bad
+        DayStatus.HOLIDAY -> c.duty
+        DayStatus.CANCELLED -> c.ink3
+        DayStatus.NOTE -> c.ink3
+        null -> Color.Transparent
+    }
+    Column(
+        Modifier.width(50.dp).height(70.dp).clip(shape).background(bg)
+            .then(if (isToday && !selected) Modifier.border(1.5.dp, c.line2, shape) else Modifier)
+            .bounceClick(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            Core.DAY_SHORT[Core.dow(date)].uppercase(), style = MaterialTheme.typography.labelSmall,
+            color = if (selected) fg.copy(alpha = 0.85f) else c.ink3.copy(alpha = if (working) 1f else 0.6f),
+        )
+        Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp), color = fg.copy(alpha = if (working || selected) 1f else 0.55f))
+        Box(
+            Modifier.padding(top = 4.dp).size(6.dp).clip(CircleShape).background(dot)
+                .then(if (selected && status != null) Modifier.border(1.5.dp, c.onAcc, CircleShape) else Modifier),
+        )
+    }
+}
+
+// ====================================================================== one day
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DayPage(vm: KecViewModel, date: LocalDate, today: LocalDate) {
+    val c = KecTheme.c
+    val db = vm.db
+    val plan = remember(db, date) { Core.dayPlan(db, date) }
+    val sum = remember(db) { Core.summary(db) }
+    val isFuture = date.isAfter(today)
+    val h24 = db.settings.h24
+    val lunch = db.settings.lunch
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 130.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item(key = "insights") { InsightsRow(vm, date, today) }
+
+        if (vm.needsBackupNudge() && date == today) {
+            item(key = "nudge") {
+                Banner(
+                    "Backup le lo", "Data sirf is phone mein hai. App uninstall hua to chala jayega.", KIcons.Download, Tone.ACC,
+                    trailing = {
+                        KButton("Backup", { vm.tab = Tab.MORE }, small = true, kind = BtnKind.TONAL)
+                        KIconButton(KIcons.X, "Dismiss", { vm.nudgeDismissed = true }, size = 36.dp)
+                    },
+                )
+            }
+        }
+
+        item(key = "head") {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (date == today) KChip("Today", Tone.ACC)
+                if (isFuture) KChip("Upcoming")
+                if (!plan.working) KChip("Weekly off")
+                if (plan.holiday.isNotEmpty()) KChip("Holiday", Tone.WARN)
+                if (plan.items.isNotEmpty()) KChip(plural(plan.items.size, "class", "classes"))
+            }
+        }
+
+        if (plan.holiday.isNotEmpty()) {
+            item(key = "holiday") {
+                Banner(
+                    plan.holiday, "Aaj ki classes attendance mein count nahi hongi.", KIcons.Sun, Tone.WARN,
+                    trailing = { KButton("Hatao", { vm.commit(Core.setHoliday(vm.db, date, "")) }, small = true) },
+                )
+            }
+        } else if (plan.items.isEmpty()) {
+            item(key = "empty") {
+                EmptyState(
+                    if (plan.working) "Aaj koi class nahi" else "Aaj chhutti hai",
+                    if (plan.working) "Is din ka timetable khaali hai. Timetable tab mein classes add karo, ya extra class daalo."
+                    else "Ye din working days mein nahi hai. Koi extra class hui ho to add kar sakte ho.",
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        KButton("Extra class", { vm.sheet = Sheet.Extra(date) }, icon = KIcons.Plus)
+                        if (plan.working) KButton("Timetable", { vm.ttDay = Core.dow(date); vm.tab = Tab.TIMETABLE }, kind = BtnKind.GHOST)
+                    }
+                }
+            }
+        } else {
+            val lunchIdx = if (lunch.on && plan.working) plan.items.indexOfFirst { (it.start ?: -1) >= lunch.start }.takeIf { it >= 0 } else null
+            itemsIndexed(plan.items, key = { _, row -> row.key + row.kind.name }) { idx, item ->
+                val showLunchBefore = idx == lunchIdx
+                Column {
+                    if (showLunchBefore) LunchBand(lunch.start, lunch.end, h24)
+                    ClassRow(vm, date, item, db.subject(item.sid), sum.per[item.sid], isFuture, idx == 0, idx == plan.items.lastIndex)
+                }
+            }
+        }
+
+        item(key = "quick") { QuickActions(vm, date, plan, isFuture) }
+        item(key = "note") { NoteField(vm, date, plan.note) }
+    }
+}
+
+@Composable
+private fun LunchBand(start: Int, end: Int, h24: Boolean) {
+    val c = KecTheme.c
+    Row(
+        Modifier.fillMaxWidth().padding(start = 78.dp, bottom = 10.dp).clip(RoundedCornerShape(14.dp)).background(c.warn.copy(alpha = 0.08f))
+            .border(1.dp, c.warn.copy(alpha = 0.3f), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(KIcons.Lunch, null, Modifier.size(18.dp), tint = c.warn)
+        Text("Lunch break", style = MaterialTheme.typography.titleSmall, color = c.ink2, modifier = Modifier.weight(1f))
+        Text(com.iamhk10.kec.ui.timeRange(start, end, h24), style = MaterialTheme.typography.bodySmall, color = c.ink3)
+    }
+}
+
+// ====================================================================== insights
+
+private data class Insight(val label: String, val value: String, val sub: String, val tone: Tone, val onClick: (() -> Unit)? = null)
+
+@Composable
+private fun InsightsRow(vm: KecViewModel, date: LocalDate, today: LocalDate) {
+    val db = vm.db
+    val list = remember(db, date, today) {
+        val sum = Core.summary(db)
+        val o = sum.overall
+        val out = ArrayList<Insight>()
+        out.add(Insight("Overall", Core.fmtPct(o.pct), adviceText(o.advice), adviceTone(o.advice)) { vm.tab = Tab.STATS })
+        val streak = Core.streak(db, today)
+        if (streak >= 2) out.add(Insight("Streak", "$streak din", "lagataar bina absent", Tone.OK))
+        val low = db.subjects.filter { sum.per[it.id]?.advice?.state == AdviceState.LOW }.minByOrNull { sum.per[it.id]?.pct ?: 100.0 }
+        if (low != null) {
+            val st = sum.per.getValue(low.id)
+            out.add(Insight(low.code.ifEmpty { low.name }, Core.fmtPct(st.pct), adviceText(st.advice).removePrefix("Recover: "), Tone.BAD) { vm.sheet = Sheet.SubjectDetail(low.id) })
+        }
+        if (!date.isBefore(today)) {
+            val p = Core.plannerFor(db, date)
+            if (p.classes > 0) {
+                out.add(
+                    Insight(
+                        if (date == today) "Aaj skip?" else "Us din skip?",
+                        if (p.allSafe) "Safe" else "Risky",
+                        if (p.allSafe) "sab subjects target ke upar" else "kuch subject target se neeche jayenge",
+                        if (p.allSafe) Tone.OK else Tone.BAD,
+                    ) { vm.plannerDate = date; vm.calcMode = CalcMode.PLAN; vm.tab = Tab.CALC },
+                )
+            }
+        }
+        val rem = Core.remaining(db, today, null)
+        if (rem != null && rem > 0) out.add(Insight("Semester", rem.toString(), "classes baki (${db.settings.semEnd?.let { dateShort(it) }} tak)", Tone.NEUTRAL))
+        out
+    }
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(end = 6.dp)) {
+        items(list) { it -> InsightCard(it) }
+    }
+}
+
+@Composable
+private fun InsightCard(i: Insight) {
+    val c = KecTheme.c
+    val col = toneColor(i.tone)
+    KCard(
+        Modifier.width(158.dp).then(if (i.onClick != null) Modifier.bounceClick(onClick = i.onClick) else Modifier),
+        padding = PaddingValues(14.dp, 12.dp),
+        accent = if (i.tone == Tone.NEUTRAL) null else col,
+    ) {
+        Text(i.label.uppercase(), style = MaterialTheme.typography.labelSmall, color = c.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(i.value, style = MaterialTheme.typography.headlineSmall.copy(fontSize = 25.sp), color = if (i.tone == Tone.NEUTRAL) c.ink else col, maxLines = 1)
+        Text(i.sub, style = MaterialTheme.typography.bodySmall, color = c.ink2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+// ====================================================================== class row
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun ClassRow(
+    vm: KecViewModel,
+    date: LocalDate,
+    item: PlanItem,
+    subject: Subject?,
+    stat: Stat?,
+    isFuture: Boolean,
+    first: Boolean,
+    last: Boolean,
+) {
+    val c = KecTheme.c
+    val h24 = vm.db.settings.h24
+    val haptic = rememberHaptic()
+    val color = subject?.let { parseColor(it.color) } ?: c.ink3
+    val st = item.st
+
+    val nodeColor by animateColorAsState(
+        when (st) { Status.P -> c.ok; Status.A -> c.bad; Status.C -> c.ink3; Status.D -> c.duty; null -> c.line2 },
+        animSpec(300), label = "node",
+    )
+    val cardBg by animateColorAsState(
+        when (st) {
+            Status.P -> c.ok.copy(alpha = 0.08f); Status.A -> c.bad.copy(alpha = 0.08f)
+            Status.C -> c.ink3.copy(alpha = 0.10f); Status.D -> c.duty.copy(alpha = 0.09f); null -> c.surface
+        },
+        animSpec(300), label = "card",
+    )
+
+    val swipe by rememberUpdatedState<(Status) -> Unit> { s ->
+        if (!isFuture) { haptic(true); markItem(vm, date, item, s) }
+    }
+    val dismiss = rememberSwipeToDismissBoxState(
+        confirmValueChange = { v ->
+            when (v) {
+                SwipeToDismissBoxValue.StartToEnd -> swipe(Status.P)
+                SwipeToDismissBoxValue.EndToStart -> swipe(Status.A)
+                else -> {}
+            }
+            false
+        },
+        positionalThreshold = { it * 0.38f },
+    )
+
+    Row(
+        Modifier.fillMaxWidth().drawBehind {
+            val x = 58.dp.toPx() + 10.dp.toPx()
+            val top = if (first) 24.dp.toPx() else 0f
+            val bottom = if (last) 24.dp.toPx() else size.height
+            drawLine(c.line2, Offset(x, top), Offset(x, bottom), strokeWidth = 2.dp.toPx())
+            drawCircle(c.bg, 8.dp.toPx(), Offset(x, 24.dp.toPx()))
+            if (st == null) drawCircle(nodeColor, 6.dp.toPx(), Offset(x, 24.dp.toPx()), style = Stroke(2.dp.toPx()))
+            else drawCircle(nodeColor, 6.dp.toPx(), Offset(x, 24.dp.toPx()))
+        },
+    ) {
+        Column(Modifier.width(58.dp).padding(top = 14.dp), horizontalAlignment = Alignment.End) {
+            val s = item.start
+            if (s != null) {
+                val t = Core.fmtTime(s, h24).split(" ")
+                Text(t[0], style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), color = c.ink)
+                Text(
+                    if (item.end != null) "→ " + Core.fmtTime(item.end, true) else t.getOrElse(1) { "" },
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp), color = c.ink3, maxLines = 1,
+                )
+            } else {
+                Text("Extra", style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp), color = c.acc)
+            }
+        }
+        Spacer(Modifier.width(20.dp))
+        Box(Modifier.weight(1f).padding(bottom = 10.dp)) {
+            SwipeToDismissBox(
+                state = dismiss,
+                enableDismissFromStartToEnd = !isFuture,
+                enableDismissFromEndToStart = !isFuture,
+                backgroundContent = {
+                    val dir = dismiss.dismissDirection
+                    val col = when (dir) { SwipeToDismissBoxValue.StartToEnd -> c.ok; SwipeToDismissBoxValue.EndToStart -> c.bad; else -> Color.Transparent }
+                    Row(
+                        Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp)).background(col.copy(alpha = 0.2f)).padding(horizontal = 20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = if (dir == SwipeToDismissBoxValue.StartToEnd) Arrangement.Start else Arrangement.End,
+                    ) {
+                        if (dir != SwipeToDismissBoxValue.Settled) {
+                            Icon(if (dir == SwipeToDismissBoxValue.StartToEnd) KIcons.Check else KIcons.X, null, Modifier.size(22.dp), tint = col)
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (dir == SwipeToDismissBoxValue.StartToEnd) "Present" else "Absent", style = MaterialTheme.typography.titleSmall, color = col)
+                        }
+                    }
+                },
+            ) {
+                val shape = RoundedCornerShape(20.dp)
+                Column(
+                    Modifier.fillMaxWidth().clip(shape).background(c.surface).background(cardBg)
+                        .border(1.dp, if (st == null) c.line else nodeColor.copy(alpha = 0.35f), shape)
+                        .drawBehind { drawRect(color, topLeft = Offset.Zero, size = androidx.compose.ui.geometry.Size(4.dp.toPx(), size.height)) }
+                        .padding(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+                ) {
+                    Text(
+                        subject?.name ?: "Deleted subject",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (st == Status.C) c.ink3 else c.ink,
+                        textDecoration = if (st == Status.C) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
+                    )
+                    FlowRow(Modifier.padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        if (subject != null && subject.code.isNotEmpty()) KChip(subject.code)
+                        if (item.room.isNotEmpty()) KChip(item.room)
+                        if (item.w > 1) KChip("×${item.w} classes", Tone.ACC)
+                        if (item.swapped) KChip("Substitute", Tone.WARN)
+                        if (item.kind == ItemKind.EXTRA) KChip("Extra", Tone.ACC)
+                        if (item.orphan) KChip("Removed from timetable")
+                        if (st == Status.D) KChip(if (vm.db.settings.dutyCounts) "Duty leave · present" else "Duty leave · excluded", Tone.DUTY)
+                    }
+                    Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Stamp("Present", Status.P, st, !isFuture, Modifier.weight(1f)) { markItem(vm, date, item, if (st == Status.P) null else Status.P) }
+                        Stamp("Absent", Status.A, st, !isFuture, Modifier.weight(1f)) { markItem(vm, date, item, if (st == Status.A) null else Status.A) }
+                        Stamp("Cancel", Status.C, st, true, Modifier.weight(1f)) { markItem(vm, date, item, if (st == Status.C) null else Status.C) }
+                        Box(
+                            Modifier.size(42.dp).clip(RoundedCornerShape(12.dp))
+                                .border(1.5.dp, if (st == Status.D) c.duty else c.line2, RoundedCornerShape(12.dp))
+                                .background(if (st == Status.D) c.duty.copy(alpha = 0.15f) else Color.Transparent)
+                                .bounceClick { vm.sheet = Sheet.ClassMenu(date, item) },
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(if (st == Status.D) KIcons.Duty else KIcons.Dots, "More", Modifier.size(20.dp), tint = if (st == Status.D) c.duty else c.ink2) }
+                    }
+                    if (stat != null) HintLine(item, stat, isFuture)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HintLine(item: PlanItem, stat: Stat, isFuture: Boolean) {
+    val c = KecTheme.c
+    if (item.st == null && !isFuture) {
+        val miss = Core.whatIf(stat.att, stat.tot, 0, item.w)
+        val att = Core.whatIf(stat.att, stat.tot, item.w, 0)
+        val bad = stat.att * 100 < stat.target * (stat.tot + item.w)
+        Row(Modifier.padding(top = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Miss → ", style = MaterialTheme.typography.bodySmall, color = c.ink2)
+            Text(Core.fmtPct(miss), style = MaterialTheme.typography.labelMedium, color = if (bad) c.bad else c.ok)
+            Text("   ·   Attend → ", style = MaterialTheme.typography.bodySmall, color = c.ink2)
+            Text(Core.fmtPct(att), style = MaterialTheme.typography.labelMedium, color = c.ink)
+        }
+    } else if (item.st != null) {
+        Text(
+            "Ab " + Core.fmtPct(stat.pct) + " · " + adviceText(stat.advice).replace("Safe bunk: ", "safe bunk "),
+            style = MaterialTheme.typography.bodySmall, color = c.ink2, modifier = Modifier.padding(top = 9.dp),
+        )
+    }
+}
+
+@Composable
+private fun Stamp(label: String, code: Status, current: Status?, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val c = KecTheme.c
+    val haptic = rememberHaptic()
+    val on = current == code
+    val tone = when (code) { Status.P -> c.ok; Status.A -> c.bad; else -> c.ink2 }
+    val bg by animateColorAsState(if (on) tone.copy(alpha = 0.16f) else Color.Transparent, animSpec(220), label = "stamp-bg")
+    val fg by animateColorAsState(if (on) tone else c.ink2, animSpec(220), label = "stamp-fg")
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        modifier.height(42.dp).clip(shape).background(bg).border(1.5.dp, if (on) tone else c.line2, shape)
+            .bounceClick(enabled) { haptic(false); onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label, style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold),
+            color = if (enabled) fg else fg.copy(alpha = 0.4f), maxLines = 1,
+        )
+    }
+}
+
+// ====================================================================== quick actions & note
+
+@Composable
+private fun QuickActions(vm: KecViewModel, date: LocalDate, plan: com.iamhk10.kec.core.DayPlan, isFuture: Boolean) {
+    val haptic = rememberHaptic()
+    val unmarked = plan.items.count { it.st == null }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (unmarked > 0 && plan.holiday.isEmpty() && !isFuture) {
+            KButton("Sab present", {
+                haptic(true)
+                val (next, n) = Core.markAll(vm.db, date, Status.P)
+                vm.commit(next)
+                vm.toastUndo(plural(n, "class", "classes") + " present mark hui")
+            }, icon = KIcons.Check, kind = BtnKind.TONAL, small = true)
+        }
+        KButton("Extra class", { vm.sheet = Sheet.Extra(date) }, icon = KIcons.Plus, small = true)
+        if (plan.holiday.isEmpty()) KButton("Holiday", { vm.sheet = Sheet.Holiday(date) }, icon = KIcons.Sun, small = true)
+        KButton("Bunk planner", { vm.plannerDate = if (date.isBefore(LocalDate.now())) LocalDate.now().plusDays(1) else date; vm.calcMode = CalcMode.PLAN; vm.tab = Tab.CALC }, icon = KIcons.Calc, small = true)
+    }
+}
+
+@Composable
+private fun NoteField(vm: KecViewModel, date: LocalDate, note: String) {
+    var text by remember(date) { mutableStateOf(note) }
+    KTextField(
+        value = text,
+        onValueChange = { text = it.take(300); vm.silent(Core.setNote(vm.db, date, text)) },
+        label = "Is din ka note",
+        placeholder = "Assignment, test, kuch bhi…",
+        singleLine = false,
+        minLines = 2,
+    )
+}
+
+// ====================================================================== onboarding
+
+@Composable
+private fun Onboarding(vm: KecViewModel) {
+    val c = KecTheme.c
+    Column(
+        Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp).padding(bottom = 110.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.height(24.dp))
+        Box(Modifier.size(84.dp).border(2.dp, c.acc, CircleShape).padding(6.dp).border(1.dp, c.acc.copy(alpha = 0.5f), CircleShape), contentAlignment = Alignment.Center) {
+            Text("K", style = MaterialTheme.typography.displayMedium, color = c.acc)
+        }
+        Spacer(Modifier.height(16.dp))
+        Text("KEC mein swagat hai", style = MaterialTheme.typography.headlineMedium, color = c.ink, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Katihar Engineering College ke students ka apna attendance register. Login nahi, server nahi — sab kuch tumhare phone mein.",
+            style = MaterialTheme.typography.bodyLarge, color = c.ink2, textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(22.dp))
+        KCard(Modifier.fillMaxWidth()) {
+            listOf(
+                "Subjects add karo" to "Naam, code aur target %",
+                "Timetable banao" to "Har din ki classes aur lunch ka time",
+                "Roz mark karo" to "Card ko swipe karo ya buttons dabao",
+                "Bunk calculator" to "Kitni chhutti safe hai, ek nazar mein",
+            ).forEachIndexed { i, (t, s) ->
+                Row(Modifier.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Box(Modifier.size(32.dp).border(1.5.dp, c.acc, CircleShape), contentAlignment = Alignment.Center) {
+                        Text("${i + 1}", style = MaterialTheme.typography.titleSmall, color = c.acc)
+                    }
+                    Column { Text(t, style = MaterialTheme.typography.titleSmall, color = c.ink); Text(s, style = MaterialTheme.typography.bodySmall, color = c.ink3) }
+                }
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+        KButton("Pehla subject add karo", { vm.tab = Tab.STATS; vm.sheet = Sheet.SubjectEdit(null) }, Modifier.fillMaxWidth(), BtnKind.PRIMARY, KIcons.Plus)
+        Spacer(Modifier.height(10.dp))
+        KButton("Sample data se try karo", {
+            vm.ask(com.iamhk10.kec.ConfirmRequest("Sample data load karein?", "Demo subjects, timetable aur kuch attendance bhar jayegi. Baad mein More → Reset se hata sakte ho.", "Load sample") { vm.loadSample() })
+        }, Modifier.fillMaxWidth(), BtnKind.GHOST)
+        Spacer(Modifier.height(14.dp))
+        Text("Pehle se backup hai (website ya purana app)? More → Backup & restore se import karo.", style = MaterialTheme.typography.bodySmall, color = c.ink3, textAlign = TextAlign.Center)
+    }
+}
