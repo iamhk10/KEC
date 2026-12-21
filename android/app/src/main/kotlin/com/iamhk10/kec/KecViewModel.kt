@@ -12,6 +12,7 @@ import androidx.lifecycle.viewModelScope
 import com.iamhk10.kec.core.*
 import com.iamhk10.kec.data.ProfilePhoto
 import com.iamhk10.kec.data.Store
+import com.iamhk10.kec.data.TemplateStore
 import com.iamhk10.kec.data.UpdateChecker
 import com.iamhk10.kec.data.UpdateState
 import androidx.compose.ui.graphics.ImageBitmap
@@ -26,11 +27,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
-enum class Tab(val label: String, val title: String) {
+enum class Tab(val label: String, val title: String, val dock: String = label) {
     TODAY("Today", "Today"),
-    TIMETABLE("Timetable", "Timetable"),
+    TIMETABLE("Timetable", "Timetable", "Table"),
     STATS("Stats", "Subjects"),
     CALC("Calc", "Bunk & recovery"),
+    GPA("GPA", "Grades"),
     MORE("More", "More"),
 }
 
@@ -49,6 +51,8 @@ sealed interface Sheet {
     data class ImportPreview(val result: ImportResult) : Sheet
     data object About : Sheet
     data object Profile : Sheet
+    data object Setup : Sheet
+    data class GpaSemester(val id: String) : Sheet
     data class SemesterStart(val then: () -> Unit) : Sheet
     data class Report(val month: YearMonth) : Sheet
     data class MonthPrompt(val month: YearMonth) : Sheet
@@ -89,6 +93,24 @@ class KecViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private var prev: Db? = null
     private var saveJob: Job? = null
+
+    /** Ready-made timetables bundled with the app. */
+    val templates: List<Template> by lazy { TemplateStore.load(app) }
+
+    fun templatesFor(level: String, branch: String): List<Template> =
+        if (branch.isBlank()) emptyList() else templates.filter { Templates.matches(it, level, branch) }
+
+    fun applyTemplate(t: Template) {
+        val go = {
+            commit(Templates.apply(db, t))
+            toastUndo("Timetable loaded")
+        }
+        if (db.subjects.isEmpty()) go()
+        else ask(ConfirmRequest("Load ${t.title}?", "This replaces your subjects and timetable. Attendance marks of the old subjects are removed (undo is available right after).", "Load", true) { go() })
+    }
+
+    /** Edits the GPA calculator data (saved straight away, not part of Undo). */
+    fun editGpa(fn: (List<GpaSem>) -> List<GpaSem>) = silent(db.copy(gpa = fn(db.gpa)))
 
     var photo by mutableStateOf<ImageBitmap?>(null)
         private set

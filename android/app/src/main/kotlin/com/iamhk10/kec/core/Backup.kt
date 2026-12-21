@@ -101,7 +101,13 @@ object Backup {
             roll = str(s.opt("roll"), 24),
             reg = str(s.opt("reg"), 30),
             branch = str(s.opt("branch"), 50),
-            college = if (s.has("college")) str(s.opt("college"), 80) else "Katihar Engineering College",
+            college = str(s.opt("college"), 80),
+            level = str(s.opt("level"), 8),
+            semester = str(s.opt("semester"), 4),
+            section = str(s.opt("section"), 8),
+            gradeScale = str(s.opt("gradeScale"), 10).takeIf { id -> Gpa.SCALES.any { it.id == id } } ?: "o10",
+            pctFactor = num(s, "pctFactor")?.takeIf { it in 5.0..12.0 } ?: 9.5,
+            templateId = str(s.opt("templateId"), 60),
             bioTarget = num(s, "bioTarget")?.let { round(it) }?.coerceIn(1, 100) ?: 75,
             semPrompted = boolOr(s, "semPrompted", false),
             lastMonthPrompt = str(s.opt("lastMonthPrompt"), 7),
@@ -214,7 +220,50 @@ object Backup {
                 if (!rec.isEmpty) recs[date] = rec
             }
         }
-        return Db(st, subjects, tt, recs)
+        return Db(st, subjects, tt, recs, parseGpa(raw.optJSONArray("gpa")))
+    }
+
+    private fun parseGpa(arr: JSONArray?): List<GpaSem> {
+        if (arr == null) return emptyList()
+        val out = ArrayList<GpaSem>()
+        val ids = HashSet<String>()
+        for (i in 0 until minOf(arr.length(), 24)) {
+            val o = arr.optJSONObject(i) ?: continue
+            var id = str(o.opt("id"), 40).ifEmpty { Core.uid() }
+            if (!ids.add(id)) { id = Core.uid(); ids.add(id) }
+            val courses = ArrayList<GpaCourse>()
+            val ca = o.optJSONArray("courses")
+            if (ca != null) for (j in 0 until minOf(ca.length(), 40)) {
+                val c = ca.optJSONObject(j) ?: continue
+                courses.add(
+                    GpaCourse(
+                        id = str(c.opt("id"), 40).ifEmpty { Core.uid() }, name = str(c.opt("name"), 60),
+                        credits = (num(c, "credits") ?: 0.0).coerceIn(0.0, 40.0), grade = str(c.opt("grade"), 6),
+                        gp = (num(c, "gp") ?: 0.0).coerceIn(0.0, 100.0), graded = boolOr(c, "graded", false),
+                    ),
+                )
+            }
+            out.add(
+                GpaSem(
+                    id, str(o.opt("name"), 40).ifEmpty { "Semester ${i + 1}" }, courses,
+                    num(o, "quickSgpa")?.coerceIn(0.0, 100.0), num(o, "quickCredits")?.coerceIn(0.0, 400.0),
+                ),
+            )
+        }
+        return out
+    }
+
+    private fun gpaJson(list: List<GpaSem>): JSONArray {
+        val arr = JSONArray()
+        for (g in list) {
+            val cs = JSONArray()
+            for (c in g.courses) cs.put(JSONObject().put("id", c.id).put("name", c.name).put("credits", c.credits).put("grade", c.grade).put("gp", c.gp).put("graded", c.graded))
+            val o = JSONObject().put("id", g.id).put("name", g.name).put("courses", cs)
+            g.quickSgpa?.let { o.put("quickSgpa", it) }
+            g.quickCredits?.let { o.put("quickCredits", it) }
+            arr.put(o)
+        }
+        return arr
     }
 
     // ---------------------------------------------------------------- write
@@ -241,6 +290,12 @@ object Backup {
             .put("reg", s.reg)
             .put("branch", s.branch)
             .put("college", s.college)
+            .put("level", s.level)
+            .put("semester", s.semester)
+            .put("section", s.section)
+            .put("gradeScale", s.gradeScale)
+            .put("pctFactor", s.pctFactor)
+            .put("templateId", s.templateId)
             .put("bioTarget", s.bioTarget)
             .put("semPrompted", s.semPrompted)
             .put("lastMonthPrompt", s.lastMonthPrompt)
@@ -297,7 +352,7 @@ object Backup {
         }
 
         return JSONObject().put("app", APP).put("v", VERSION).put("settings", settings)
-            .put("subjects", subjects).put("timetable", tt).put("records", records)
+            .put("subjects", subjects).put("timetable", tt).put("records", records).put("gpa", gpaJson(db.gpa))
     }
 
     /** Compact JSON used for the app's own storage. */

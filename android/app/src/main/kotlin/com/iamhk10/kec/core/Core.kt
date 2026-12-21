@@ -603,7 +603,8 @@ object Core {
             )
             if (next.isEmpty) recs.remove(date) else recs[date] = next
         }
-        return base.copy(subjects = subs, timetable = tt, records = recs)
+        val gpa = base.gpa + inc.gpa.filter { g -> base.gpa.none { it.id == g.id } }
+        return base.copy(subjects = subs, timetable = tt, records = recs, gpa = gpa)
     }
 
     private fun csvCell(v: String): String = if (v.any { it == '"' || it == ',' || it == '\n' }) "\"" + v.replace("\"", "\"\"") + "\"" else v

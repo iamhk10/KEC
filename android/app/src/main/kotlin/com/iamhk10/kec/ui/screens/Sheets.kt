@@ -70,6 +70,8 @@ fun SheetHost(vm: KecViewModel, today: LocalDate) {
         is Sheet.ImportPreview -> ImportPreviewSheet(vm, sh.result, dismiss)
         Sheet.About -> AboutSheet(vm, dismiss)
         Sheet.Profile -> ProfileSheet(vm, dismiss)
+        Sheet.Setup -> SetupSheet(vm, dismiss)
+        is Sheet.GpaSemester -> GpaSemesterSheet(vm, sh.id, dismiss)
         is Sheet.SemesterStart -> SemesterStartSheet(vm, sh, dismiss)
         is Sheet.Report -> ReportSheet(vm, sh.month, dismiss)
         is Sheet.MonthPrompt -> MonthPromptSheet(vm, sh.month, dismiss)
@@ -439,21 +441,21 @@ private fun AboutSheet(vm: KecViewModel, dismiss: () -> Unit) {
     val c = KecTheme.c
     KSheet(null, dismiss) { close ->
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(76.dp).clip(CircleShape).background(c.acc), contentAlignment = Alignment.Center) {
-                Text("K", style = MaterialTheme.typography.displayMedium, color = c.onAcc)
-            }
+            KecLogo(84.dp)
             Spacer(Modifier.height(10.dp))
             Text("KEC", style = MaterialTheme.typography.headlineLarge, color = c.ink)
-            Text("Version ${BuildConfig.VERSION_NAME} \u00b7 Katihar Engineering College", style = MaterialTheme.typography.bodySmall, color = c.ink3)
+            Text("Version ${BuildConfig.VERSION_NAME} \u00b7 Attendance & grades tracker", style = MaterialTheme.typography.bodySmall, color = c.ink3)
         }
         Text(
-            "KEC is a personal attendance tracker for students of Katihar Engineering College, Katihar. Mark each day's classes from your timetable and instantly see how many you can safely skip, or how many you need to attend to recover \u2014 and keep a separate record of your biometric attendance.",
+            "KEC is a personal attendance and grades tracker for engineering, polytechnic, ITI and IIT students. Mark each day's classes from your timetable and instantly see how many you can safely skip, or how many you need to attend to recover \u2014 keep a separate record of your biometric attendance and work out your SGPA and CGPA.",
             style = MaterialTheme.typography.bodyMedium, color = c.ink2, textAlign = TextAlign.Center,
         )
         KCard(Modifier.fillMaxWidth(), inset = true) {
             listOf(
                 "No login. Your data stays on the phone; the internet is used only when you check for an update",
+                "Ready-made timetables by branch \u2014 load one and edit it freely",
                 "Class attendance and college biometric attendance, tracked separately",
+                "SGPA and CGPA calculator with a target planner",
                 "Lectures (50 min, double = 2 attendance) and 3-hour labs",
                 "Safe-skip and recovery calculator with semester projection",
                 "Monthly reports and a monthly backup reminder",

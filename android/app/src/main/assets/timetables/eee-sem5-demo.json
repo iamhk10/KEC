@@ -1,0 +1,217 @@
+{
+ "id": "eee-sem5-demo",
+ "level": "engg",
+ "branch": "EEE",
+ "semester": "5",
+ "title": "EEE · Semester 5 (demo)",
+ "note": "Demo timetable. Edit any slot to match your own college routine.",
+ "lunch": {
+  "start": "13:20",
+  "end": "14:00"
+ },
+ "subjects": [
+  {
+   "key": "ps",
+   "name": "Power Systems II",
+   "code": "EE501"
+  },
+  {
+   "key": "em",
+   "name": "Electrical Machines II",
+   "code": "EE502"
+  },
+  {
+   "key": "cs",
+   "name": "Control Systems",
+   "code": "EE503"
+  },
+  {
+   "key": "pe",
+   "name": "Power Electronics",
+   "code": "EE504"
+  },
+  {
+   "key": "mp",
+   "name": "Microprocessors",
+   "code": "EE505"
+  },
+  {
+   "key": "eml",
+   "name": "Electrical Machines Lab",
+   "code": "EE591",
+   "kind": "lab"
+  },
+  {
+   "key": "psl",
+   "name": "Power Systems Lab",
+   "code": "EE592",
+   "kind": "lab"
+  }
+ ],
+ "timetable": {
+  "1": [
+   {
+    "subject": "ps",
+    "start": "10:00",
+    "end": "10:50"
+   },
+   {
+    "subject": "em",
+    "start": "10:50",
+    "end": "11:40"
+   },
+   {
+    "subject": "cs",
+    "start": "11:40",
+    "end": "12:30"
+   },
+   {
+    "subject": "pe",
+    "start": "12:30",
+    "end": "13:20"
+   },
+   {
+    "subject": "mp",
+    "start": "14:00",
+    "end": "14:50"
+   },
+   {
+    "subject": "ps",
+    "start": "14:50",
+    "end": "15:40"
+   }
+  ],
+  "2": [
+   {
+    "subject": "em",
+    "start": "10:00",
+    "end": "11:40",
+    "lectures": 2
+   },
+   {
+    "subject": "cs",
+    "start": "11:40",
+    "end": "12:30"
+   },
+   {
+    "subject": "pe",
+    "start": "12:30",
+    "end": "13:20"
+   },
+   {
+    "subject": "eml",
+    "start": "14:00",
+    "end": "17:00"
+   }
+  ],
+  "3": [
+   {
+    "subject": "mp",
+    "start": "10:00",
+    "end": "10:50"
+   },
+   {
+    "subject": "ps",
+    "start": "10:50",
+    "end": "11:40"
+   },
+   {
+    "subject": "em",
+    "start": "11:40",
+    "end": "12:30"
+   },
+   {
+    "subject": "cs",
+    "start": "12:30",
+    "end": "13:20"
+   },
+   {
+    "subject": "pe",
+    "start": "14:00",
+    "end": "14:50"
+   },
+   {
+    "subject": "mp",
+    "start": "14:50",
+    "end": "15:40"
+   }
+  ],
+  "4": [
+   {
+    "subject": "cs",
+    "start": "10:00",
+    "end": "11:40",
+    "lectures": 2
+   },
+   {
+    "subject": "ps",
+    "start": "11:40",
+    "end": "12:30"
+   },
+   {
+    "subject": "mp",
+    "start": "12:30",
+    "end": "13:20"
+   },
+   {
+    "subject": "psl",
+    "start": "14:00",
+    "end": "17:00"
+   }
+  ],
+  "5": [
+   {
+    "subject": "pe",
+    "start": "10:00",
+    "end": "10:50"
+   },
+   {
+    "subject": "em",
+    "start": "10:50",
+    "end": "11:40"
+   },
+   {
+    "subject": "ps",
+    "start": "11:40",
+    "end": "12:30"
+   },
+   {
+    "subject": "mp",
+    "start": "12:30",
+    "end": "13:20"
+   },
+   {
+    "subject": "cs",
+    "start": "14:00",
+    "end": "14:50"
+   },
+   {
+    "subject": "em",
+    "start": "14:50",
+    "end": "15:40"
+   }
+  ],
+  "6": [
+   {
+    "subject": "ps",
+    "start": "10:00",
+    "end": "10:50"
+   },
+   {
+    "subject": "pe",
+    "start": "10:50",
+    "end": "11:40"
+   },
+   {
+    "subject": "em",
+    "start": "11:40",
+    "end": "12:30"
+   },
+   {
+    "subject": "cs",
+    "start": "12:30",
+    "end": "13:20"
+   }
+  ]
+ }
+}

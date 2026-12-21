@@ -80,6 +80,19 @@ fun MoreScreen(vm: KecViewModel, today: LocalDate) {
 
         item { ProfileCard(vm) }
 
+        item { Section("Institution") {
+            val lvName = com.iamhk10.kec.core.Branches.level(s.level)?.name
+            MenuItem(
+                KIcons.Grad, "Course & branch",
+                listOfNotNull(lvName, s.branch.ifBlank { null }, s.semester.takeIf { it.isNotBlank() }?.let { "Semester $it" }).joinToString(" \u00b7 ").ifEmpty { "Not set \u2014 tap to choose" },
+                { vm.sheet = Sheet.Setup }, trailing = KIcons.Right,
+            )
+            MenuItem(KIcons.Table, "Ready-made timetables", "Pick your branch and fill the timetable in one tap", { vm.sheet = Sheet.Setup }, trailing = KIcons.Right)
+            Spacer(Modifier.height(6.dp))
+            KTextField(s.college, { v -> vm.setSettings { it.copy(college = v.take(80)) } }, "College / institute")
+            Spacer(Modifier.height(8.dp))
+        } }
+
         item { Section("Appearance") {
             SegmentedControl(
                 listOf("Light", "AMOLED"), if (s.theme == ThemeMode.LIGHT) 0 else 1,
@@ -206,9 +219,28 @@ fun MoreScreen(vm: KecViewModel, today: LocalDate) {
 
 @Composable
 private fun Section(title: String, content: @Composable () -> Unit) {
+    val c = KecTheme.c
+    val icon = when (title) {
+        "Institution" -> KIcons.Grad
+        "Appearance" -> KIcons.Moon
+        "Attendance rules" -> KIcons.Check
+        "Reminders" -> KIcons.Bell
+        "Holidays" -> KIcons.Sun
+        "Backup & restore" -> KIcons.Download
+        else -> KIcons.Info
+    }
     Column(Modifier.padding(horizontal = 20.dp)) {
-        SectionTitle(title)
-        KCard(Modifier.fillMaxWidth()) { content() }
+        KCard(Modifier.fillMaxWidth(), padding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 10.dp)) {
+                Box(Modifier.size(34.dp).clip(CircleShape).background(c.accSoft), contentAlignment = Alignment.Center) {
+                    Icon(icon, null, Modifier.size(18.dp), tint = c.acc)
+                }
+                Text(title, style = MaterialTheme.typography.titleMedium, color = c.ink)
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+            Spacer(Modifier.height(6.dp))
+            content()
+        }
     }
 }
 

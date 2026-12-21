@@ -141,3 +141,29 @@ fun TimeChip(label: String, minutes: Int?, h24: Boolean, onPick: (Int) -> Unit, 
         }
     }
 }
+
+/** The app logo (same artwork as the launcher icon): attendance ring with a tick on a navy gradient. */
+@Composable
+fun KecLogo(size: Dp, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Canvas(modifier.size(size).clip(RoundedCornerShape(size * 0.24f))) {
+        val w = this.size.width
+        drawRect(
+            Brush.linearGradient(listOf(Color(0xFF0B1F3A), Color(0xFF2B5189)), androidx.compose.ui.geometry.Offset.Zero, androidx.compose.ui.geometry.Offset(w, w)),
+        )
+        val u = w / 108f * 1.3f
+        val ctr = w / 2f
+        val r = 24f * u
+        val sw = 6f * u
+        drawCircle(Color(0x33FFFFFF), r, androidx.compose.ui.geometry.Offset(ctr, ctr), style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
+        drawArc(
+            Color(0xFFF2B84B), -90f, 270f, false, androidx.compose.ui.geometry.Offset(ctr - r, ctr - r), androidx.compose.ui.geometry.Size(2 * r, 2 * r),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+        )
+        fun pt(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(ctr + (x - 54f) * u, ctr + (y - 54f) * u)
+        val tick = androidx.compose.ui.graphics.Path().apply { moveTo(pt(43f, 55f).x, pt(43f, 55f).y); lineTo(pt(51f, 63f).x, pt(51f, 63f).y); lineTo(pt(66f, 46f).x, pt(66f, 46f).y) }
+        drawPath(
+            tick, Color.White,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(6.5f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round),
+        )
+    }
+}

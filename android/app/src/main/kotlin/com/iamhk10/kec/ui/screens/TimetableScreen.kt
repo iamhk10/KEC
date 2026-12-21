@@ -115,6 +115,9 @@ fun TimetableScreen(vm: KecViewModel) {
                     Text("Sunday is always a weekly holiday.", style = MaterialTheme.typography.bodySmall, color = c.ink3)
                 }
             }
+            item {
+                KButton("Load a ready timetable for my branch", { vm.sheet = Sheet.Setup }, Modifier.fillMaxWidth(), BtnKind.OUTLINE, KIcons.Grad, small = true)
+            }
             item { TimingCard(vm) }
         }
     }

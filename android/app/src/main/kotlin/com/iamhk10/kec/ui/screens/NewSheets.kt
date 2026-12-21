@@ -74,11 +74,12 @@ fun ProfileSheet(vm: KecViewModel, dismiss: () -> Unit) {
             KTextField(s.roll, { v -> vm.setSettings { it.copy(roll = v.take(20)) } }, "Roll no.", Modifier.weight(1f))
             KTextField(s.reg, { v -> vm.setSettings { it.copy(reg = v.take(24)) } }, "Registration no.", Modifier.weight(1f))
         }
-        KTextField(s.branch, { v -> vm.setSettings { it.copy(branch = v.take(40)) } }, "Branch")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("EEE", "CSE", "ME", "CE", "ECE", "IT").forEach { b -> PickPill(b, s.branch == b, { vm.setSettings { it.copy(branch = b) } }) }
-        }
-        KTextField(s.college, { v -> vm.setSettings { it.copy(college = v.take(60)) } }, "College")
+        val lvName = com.iamhk10.kec.core.Branches.level(s.level)?.name
+        KButton(
+            listOf(lvName, s.branch.ifBlank { null }, s.semester.takeIf { it.isNotBlank() }?.let { "Sem $it" }).filterNotNull().joinToString(" \u00b7 ").ifEmpty { "Choose course, branch & semester" },
+            { vm.sheet = Sheet.Setup }, Modifier.fillMaxWidth(), BtnKind.TONAL, KIcons.Grad,
+        )
+        KTextField(s.college, { v -> vm.setSettings { it.copy(college = v.take(80)) } }, "College / institute")
     }
 }
 

@@ -758,22 +758,20 @@ private fun Onboarding(vm: KecViewModel) {
                 .statusBarsPadding().padding(horizontal = 24.dp, vertical = 30.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(Modifier.size(84.dp).border(2.dp, c.gold, CircleShape).padding(6.dp).border(1.dp, c.gold.copy(alpha = 0.5f), CircleShape), contentAlignment = Alignment.Center) {
-                Text("K", style = MaterialTheme.typography.displayMedium, color = c.heroFg)
-            }
+            KecLogo(92.dp, Modifier.bob(3.dp))
             Spacer(Modifier.height(16.dp))
             Text("Welcome to KEC", style = MaterialTheme.typography.headlineMedium, color = c.heroFg, textAlign = TextAlign.Center)
             Spacer(Modifier.height(6.dp))
             Text(
-                "A private attendance register for Katihar Engineering College students. No login, no server \u2014 everything stays on your phone.",
+                "A private attendance and grades register for engineering, polytechnic, ITI and IIT students. No login, no server \u2014 everything stays on your phone.",
                 style = MaterialTheme.typography.bodyLarge, color = c.heroDim, textAlign = TextAlign.Center,
             )
         }
         Column(Modifier.padding(20.dp).padding(bottom = 110.dp)) {
             KCard(Modifier.fillMaxWidth()) {
                 listOf(
-                    "Add your subjects" to "Name, code and your target %",
-                    "Build your timetable" to "Classes for each weekday, plus the lunch break",
+                    "Choose your branch" to "Load a ready timetable, or build your own",
+                    "Check your subjects" to "Lectures, labs, codes and your target %",
                     "Mark every day" to "Swipe a card or tap the buttons",
                     "Know your limit" to "See exactly how many classes you can skip",
                 ).forEachIndexed { i, (t, s) ->
@@ -786,7 +784,9 @@ private fun Onboarding(vm: KecViewModel) {
                 }
             }
             Spacer(Modifier.height(20.dp))
-            KButton("Add your first subject", { vm.tab = Tab.STATS; vm.sheet = Sheet.SubjectEdit(null) }, Modifier.fillMaxWidth(), BtnKind.PRIMARY, KIcons.Plus)
+            KButton("Choose branch & load timetable", { vm.sheet = Sheet.Setup }, Modifier.fillMaxWidth(), BtnKind.PRIMARY, KIcons.Grad)
+            Spacer(Modifier.height(10.dp))
+            KButton("Add your first subject", { vm.tab = Tab.STATS; vm.sheet = Sheet.SubjectEdit(null) }, Modifier.fillMaxWidth(), BtnKind.OUTLINE, KIcons.Plus)
             Spacer(Modifier.height(10.dp))
             KButton("Try with sample data", {
                 vm.ask(com.iamhk10.kec.ConfirmRequest("Load sample data?", "Demo subjects, a timetable and some attendance will be added. You can remove it later from More \u2192 Delete all data.", "Load sample") { vm.loadSample() })

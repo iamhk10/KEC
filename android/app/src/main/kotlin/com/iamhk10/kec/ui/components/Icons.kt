@@ -80,4 +80,5 @@ object KIcons {
     val Camera = build("camera", "M4 8.5h3l1.6-2.5h6.8L17 8.5h3v11H4z", circ(12f, 14f, 3.2f))
     val Refresh = build("refresh", "M20 11.5a8 8 0 1 0-1.4 5.5M20 4.5v6h-6")
     val Report = build("report", "M6.5 3h8l4 4v14h-12z", "M14.5 3v4h4", "M9 13h6.5M9 17h6.5M9 9.5h2.5")
+    val Grad = build("grad", "M2.5 9.5L12 5l9.5 4.5L12 14 2.5 9.5z", "M6.5 12v4.5c0 1 2.5 2.5 5.5 2.5s5.5-1.5 5.5-2.5V12", "M21.5 9.5V15")
 }

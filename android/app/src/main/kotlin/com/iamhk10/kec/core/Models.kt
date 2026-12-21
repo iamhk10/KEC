@@ -46,7 +46,17 @@ data class Settings(
     val roll: String = "",
     val reg: String = "",
     val branch: String = "",
-    val college: String = "Katihar Engineering College",
+    val college: String = "",
+    /** Institution level id: engg, poly, iti, iit, other (see Branches). */
+    val level: String = "",
+    val semester: String = "",
+    val section: String = "",
+    /** Id of the grade scale used by the GPA calculator (see Gpa.SCALES). */
+    val gradeScale: String = "o10",
+    /** CGPA x factor = approximate percentage (9.5 is the usual AICTE / university rule). */
+    val pctFactor: Double = 9.5,
+    /** Id of the ready-made timetable that was loaded (informational). */
+    val templateId: String = "",
     val bioTarget: Int = 75,
     /** The \"when did the semester start?\" question has been asked (or answered). */
     val semPrompted: Boolean = false,
@@ -114,6 +124,7 @@ data class Db(
     /** Always has keys 0..6. */
     val timetable: Map<Int, List<Entry>> = (0..6).associateWith { emptyList() },
     val records: Map<LocalDate, DayRecord> = emptyMap(),
+    val gpa: List<GpaSem> = emptyList(),
 ) {
     fun subject(id: String?): Subject? = subjects.firstOrNull { it.id == id }
 }
@@ -224,3 +235,19 @@ data class MonthReport(
     val pct: Double? get() = if (tot > 0) att * 100.0 / tot else null
     val hasData: Boolean get() = tot > 0 || c > 0 || bio.total > 0 || holidays.isNotEmpty()
 }
+
+
+/** One course in a semester of the GPA calculator. [gp] = grade points the user earned (e.g. 8.0). */
+data class GpaCourse(val id: String, val name: String = "", val credits: Double = 3.0, val grade: String = "", val gp: Double = 0.0, val graded: Boolean = false)
+
+/**
+ * One semester. Either a list of [courses] (SGPA is computed) or, when [courses] is empty and [quickSgpa] is set,
+ * just the SGPA and total credits typed in directly (handy for old semesters).
+ */
+data class GpaSem(
+    val id: String,
+    val name: String,
+    val courses: List<GpaCourse> = emptyList(),
+    val quickSgpa: Double? = null,
+    val quickCredits: Double? = null,
+)

@@ -49,6 +49,7 @@ import com.iamhk10.kec.ui.components.animSpec
 import com.iamhk10.kec.ui.components.bounceClick
 import com.iamhk10.kec.ui.components.rememberHaptic
 import com.iamhk10.kec.ui.screens.CalcScreen
+import com.iamhk10.kec.ui.screens.GpaScreen
 import com.iamhk10.kec.ui.screens.MoreScreen
 import com.iamhk10.kec.ui.screens.SheetHost
 import com.iamhk10.kec.ui.screens.StatsScreen
@@ -111,6 +112,7 @@ private fun KecRoot(vm: KecViewModel, activity: ComponentActivity) {
                         Tab.TIMETABLE -> TimetableScreen(vm)
                         Tab.STATS -> StatsScreen(vm, today)
                         Tab.CALC -> CalcScreen(vm, today)
+                        Tab.GPA -> GpaScreen(vm)
                         Tab.MORE -> MoreScreen(vm, today)
                     }
                 }
@@ -132,6 +134,7 @@ private fun iconFor(t: Tab): ImageVector = when (t) {
     Tab.TIMETABLE -> KIcons.Table
     Tab.STATS -> KIcons.Stats
     Tab.CALC -> KIcons.Calc
+    Tab.GPA -> KIcons.Grad
     Tab.MORE -> KIcons.More
 }
 
@@ -144,7 +147,7 @@ private fun Dock(vm: KecViewModel, modifier: Modifier) {
             .shadow(if (c.dark) 0.dp else 14.dp, CircleShape, ambientColor = c.ink.copy(alpha = 0.3f), spotColor = c.ink.copy(alpha = 0.3f))
             .clip(CircleShape).background(c.surface).border(1.dp, c.line2, CircleShape)
             .padding(6.dp).animateContentSize(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Tab.entries.forEach { t ->
@@ -154,12 +157,12 @@ private fun Dock(vm: KecViewModel, modifier: Modifier) {
             Row(
                 Modifier.clip(CircleShape).background(bg)
                     .bounceClick { haptic(false); vm.tab = t }
-                    .padding(horizontal = if (on) 16.dp else 13.dp, vertical = 11.dp),
+                    .padding(horizontal = if (on) 13.dp else 10.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
             ) {
                 Icon(iconFor(t), t.label, Modifier.size(22.dp), tint = fg)
-                if (on) Text(t.label, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1)
+                if (on) Text(t.dock, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1)
             }
         }
     }
