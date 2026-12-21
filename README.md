@@ -11,6 +11,8 @@
 - **Reminders** (daily "mark attendance" + "class starts in N min") — local notifications, no server
 - **Home-screen widget** — overall %, safe bunk, today's classes (follows Light / AMOLED)
 - Backup: export / import file (system file picker), share, copy / paste, CSV. **Compatible with the website's backup JSON**
+- **Ready-made timetables by branch** (Engineering, Polytechnic, ITI, IIT/NIT) — pick a branch and the timetable loads; everything stays editable. Developers add more by dropping a JSON file in `android/app/src/main/assets/timetables/` (see the README there)
+- **SGPA / CGPA calculator** with several grade scales, quick-entry for old semesters and a target planner
 - **Biometric attendance tracker** (Punched / Missed, optional in/out time) with its own target, monthly breakdown and punch history
 - **Lecture / Lab subjects**: a lecture is 50 min, two back-to-back = 100 min = 2 attendance; a lab is 3 h; lunch 1:20 – 2:00 PM
 - **Profile**: name, nickname, roll no., registration no., branch, college and a profile photo (photo stays on the phone, not in backups)

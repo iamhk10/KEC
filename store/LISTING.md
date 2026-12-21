@@ -1,0 +1,30 @@
+# KEC — Uptodown listing (copy / paste)
+
+**Name:** KEC – Attendance & CGPA Tracker
+**Package:** com.iamhk10.kec
+**Category:** Education
+**Developer:** ΣTΣЯПITY
+**Icon:** store/icon-512.png (512 × 512)
+
+## Short description (≤ 80 chars)
+Attendance, bunk calculator, biometric record and SGPA/CGPA for students.
+
+## Long description
+KEC is a private attendance and grades tracker for engineering, polytechnic, ITI and IIT students. No login, no account, no ads — everything stays on your phone.
+
+• Timetable based attendance: mark each class Present / Absent / Cancelled / Duty leave
+• Safe-bunk and recovery calculator: how many classes you can skip, or must attend, to stay above your target
+• Ready-made timetables by branch — choose your branch and the timetable loads; edit anything
+• Lectures (50 min, double lecture = 2 attendance) and 3-hour labs
+• Separate biometric attendance tracker for your college punch record
+• SGPA and CGPA calculator with common grade scales and a target planner
+• Monthly report (share or save as PDF) and a monthly backup reminder
+• Sundays are always weekly holidays; add your own holidays, substitute and extra classes
+• Light and AMOLED themes, serif typography, smooth animations
+• Full backup and restore to a file
+
+## Privacy
+KEC has no account system and collects nothing. Your data never leaves the device. The only network use is the optional "Check for updates" button, which asks GitHub for the latest version number.
+
+## What's new (2.3)
+New icon, ready-made timetables by branch (Engineering, Polytechnic, ITI, IIT), SGPA/CGPA calculator, redesigned settings.
