@@ -198,11 +198,11 @@ fun Verdict(att: Int, tot: Int, target: Int, label: String) {
             }
             when (a.state) {
                 AdviceState.SAFE -> {
-                    Text("${a.bunk}", style = MaterialTheme.typography.displaySmall, color = c.heroFg)
+                    CountUpText(a.bunk, MaterialTheme.typography.displaySmall, c.heroFg)
                     Text(if (a.bunk == 1) "class you can safely skip" else "classes you can safely skip", style = MaterialTheme.typography.bodyMedium, color = c.heroDim)
                 }
                 AdviceState.LOW -> if (a.need != null) {
-                    Text("${a.need}", style = MaterialTheme.typography.displaySmall, color = c.heroFg)
+                    CountUpText(a.need!!, MaterialTheme.typography.displaySmall, c.heroFg, Modifier.pulse())
                     Text("classes to attend in a row to reach ${target}%", style = MaterialTheme.typography.bodyMedium, color = c.heroDim)
                 } else {
                     Text("A 100% target can't be recovered", style = MaterialTheme.typography.titleSmall, color = c.heroFg)
@@ -229,7 +229,7 @@ fun WhatIfCard(att: Int, tot: Int, target: Int) {
         Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface2).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Attendance would be", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = c.ink2)
-            Text(Core.fmtPct(pct), style = MaterialTheme.typography.titleLarge, color = if (pct == null) c.ink3 else if (ok) c.ok else c.bad)
+            Text(Core.fmtPct(pct), style = MaterialTheme.typography.titleLarge, color = if (pct == null) c.ink3 else if (ok) c.ok else c.bad, modifier = Modifier.pulse(pct != null && !ok))
         }
     }
 }
