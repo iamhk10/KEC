@@ -33,6 +33,7 @@ import com.iamhk10.kec.Sheet
 import com.iamhk10.kec.Tab
 import com.iamhk10.kec.core.Core
 import com.iamhk10.kec.core.Entry
+import com.iamhk10.kec.core.SubjectKind
 import com.iamhk10.kec.ui.components.*
 import com.iamhk10.kec.ui.parseColor
 import com.iamhk10.kec.ui.plural
@@ -93,7 +94,7 @@ fun TimetableScreen(vm: KecViewModel) {
                 val lunchAt = if (lunch.on) entries.indexOfFirst { it.start >= lunch.start }.let { if (it < 0) entries.size else it } else -1
                 entries.forEachIndexed { i, e ->
                     if (i == lunchAt) item(key = "lunch") { LunchRow(lunch.start, lunch.end, h24) }
-                    item(key = e.id) { EntryRow(vm, day, e) }
+                    item(key = e.id) { EntryRow(vm, day, e, i) }
                 }
                 if (lunchAt == entries.size) item(key = "lunch") { LunchRow(lunch.start, lunch.end, h24) }
             }
@@ -120,7 +121,7 @@ fun TimetableScreen(vm: KecViewModel) {
 }
 
 @Composable
-private fun EntryRow(vm: KecViewModel, day: Int, e: Entry) {
+private fun EntryRow(vm: KecViewModel, day: Int, e: Entry, index: Int) {
     val c = KecTheme.c
     val db = vm.db
     val s = db.subject(e.sid)
@@ -128,7 +129,7 @@ private fun EntryRow(vm: KecViewModel, day: Int, e: Entry) {
     val h24 = db.settings.h24
     val shape = RoundedCornerShape(20.dp)
     Row(
-        Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(shape).background(c.surface).border(1.dp, c.line, shape)
+        Modifier.fillMaxWidth().staggerIn(index).height(IntrinsicSize.Min).clip(shape).background(c.surface).border(1.dp, c.line, shape)
             .bounceClick { vm.sheet = Sheet.EntryEdit(day, e.id) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -142,7 +143,9 @@ private fun EntryRow(vm: KecViewModel, day: Int, e: Entry) {
             val sub = listOfNotNull(s?.code?.ifEmpty { null }, e.room.ifEmpty { null }?.let { "Room $it" }).joinToString(" \u00b7 ")
             if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = c.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (e.w > 1) KChip("\u00d7${e.w}", Tone.ACC, modifier = Modifier.padding(end = 6.dp))
+        if (s?.kind == SubjectKind.LAB) KChip("Lab \u00b7 ${plural(e.w, "attendance", "attendance")}".replace(" 1 attendance", ""), Tone.DUTY, KIcons.Flask, Modifier.padding(end = 6.dp))
+        else if (e.w == 2) KChip("Double \u00b7 2", Tone.ACC, KIcons.Book, Modifier.padding(end = 6.dp))
+        else if (e.w > 2) KChip("\u00d7${e.w}", Tone.ACC, KIcons.Book, Modifier.padding(end = 6.dp))
         Icon(KIcons.Edit, null, Modifier.padding(end = 14.dp).size(18.dp), tint = c.ink3)
     }
 }
@@ -152,8 +155,8 @@ private fun LunchRow(start: Int, end: Int, h24: Boolean) {
     val c = KecTheme.c
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.weight(1f).height(1.dp).dashedTop(c.gold.copy(alpha = 0.6f)))
-        Icon(KIcons.Lunch, null, Modifier.size(16.dp), tint = c.gold)
-        Text("Lunch \u00b7 " + Core.fmtTime(start, h24) + " \u2013 " + Core.fmtTime(end, h24), style = MaterialTheme.typography.bodySmall, color = c.ink3)
+        Icon(KIcons.Lunch, null, Modifier.size(16.dp).bob(2.dp), tint = c.gold)
+        Text("Lunch \u00b7 " + Core.fmtTime(start, h24) + " \u2013 " + Core.fmtTime(end, h24) + " \u00b7 ${end - start} min", style = MaterialTheme.typography.bodySmall, color = c.ink3)
         Box(Modifier.weight(1f).height(1.dp).dashedTop(c.gold.copy(alpha = 0.6f)))
     }
 }
@@ -174,8 +177,11 @@ private fun TimingCard(vm: KecViewModel) {
                 TimeField("Ends", s.lunch.end, s.h24, { v -> vm.setSettings { it.copy(lunch = it.lunch.copy(end = maxOf(v, it.lunch.start + 5))) } }, Modifier.weight(1f))
             }
         }
-        RowField("Period length", "Default length of a new slot (minutes)") {
+        RowField("Lecture length", "One lecture \u2014 two in a row = double, 2 attendance") {
             Stepper(s.periodLen, 10, 240, { v -> vm.setSettings { it.copy(periodLen = v) } }, step = 5, unit = "min")
+        }
+        RowField("Lab length", "One lab session (3 hours = 180 min)") {
+            Stepper(s.labLen, 30, 360, { v -> vm.setSettings { it.copy(labLen = v) } }, step = 15, unit = "min")
         }
     }
 }

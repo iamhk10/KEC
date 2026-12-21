@@ -74,7 +74,7 @@ object Backup {
             var lunch = Lunch(on = boolOr(l, "on", true))
             parseTime(l.opt("start"))?.let { lunch = lunch.copy(start = it) }
             parseTime(l.opt("end"))?.let { lunch = lunch.copy(end = it) }
-            if (lunch.end <= lunch.start) lunch = lunch.copy(start = 13 * 60, end = 13 * 60 + 45)
+            if (lunch.end <= lunch.start) lunch = Lunch(on = lunch.on)
             st = st.copy(lunch = lunch)
         }
 
@@ -90,12 +90,21 @@ object Backup {
         if (ss != null && se != null && se.isBefore(ss)) se = null
         st = st.copy(semStart = ss, semEnd = se)
         st = st.copy(periodLen = num(s, "periodLen")?.let { round(it) }?.coerceIn(20, 180) ?: 50)
+        st = st.copy(labLen = num(s, "labLen")?.let { round(it) }?.coerceIn(30, 360) ?: 180)
         st = st.copy(
             dutyCounts = boolOr(s, "dutyCounts", true),
             h24 = s.opt("h24") == true,
             anim = boolOr(s, "anim", true),
             haptics = boolOr(s, "haptics", true),
             name = str(s.opt("name"), 40),
+            nick = str(s.opt("nick"), 30),
+            roll = str(s.opt("roll"), 24),
+            reg = str(s.opt("reg"), 30),
+            branch = str(s.opt("branch"), 50),
+            college = if (s.has("college")) str(s.opt("college"), 80) else "Katihar Engineering College",
+            bioTarget = num(s, "bioTarget")?.let { round(it) }?.coerceIn(1, 100) ?: 75,
+            semPrompted = boolOr(s, "semPrompted", false),
+            lastMonthPrompt = str(s.opt("lastMonthPrompt"), 7),
             lastBackup = num(s, "lastBackup")?.toLong()?.takeIf { it > 0 } ?: 0L,
             created = num(s, "created")?.toLong()?.takeIf { it > 0 } ?: System.currentTimeMillis(),
             remindDaily = boolOr(s, "remindDaily", false),
@@ -126,6 +135,8 @@ object Backup {
                         id = id, name = name, code = str(x.opt("code"), 14), teacher = str(x.opt("teacher"), 40),
                         color = color, target = num(x, "target")?.let { round(it) }?.takeIf { it >= 1 }?.coerceIn(1, 100),
                         baseAtt = ba, baseTot = bt,
+                        kind = if (x.optString("kind") == "lab") SubjectKind.LAB else SubjectKind.LECTURE,
+                        labW = num(x, "labW")?.let { round(it) }?.coerceIn(1, 6) ?: 1,
                     ),
                 )
             }
@@ -197,7 +208,9 @@ object Backup {
                     h == true -> "Holiday"
                     else -> ""
                 }
-                val rec = DayRecord(slots, extras, str(r.opt("note"), 300), holiday)
+                val bj = r.optJSONObject("bio")
+                val bio = if (bj != null && bj.has("p")) Bio(bj.optBoolean("p"), parseTime(bj.opt("in")), parseTime(bj.opt("out"))) else null
+                val rec = DayRecord(slots, extras, str(r.opt("note"), 300), holiday, bio)
                 if (!rec.isEmpty) recs[date] = rec
             }
         }
@@ -217,11 +230,20 @@ object Backup {
             .put("semStart", s.semStart?.toString() ?: "")
             .put("semEnd", s.semEnd?.toString() ?: "")
             .put("periodLen", s.periodLen)
+            .put("labLen", s.labLen)
             .put("dutyCounts", s.dutyCounts)
             .put("h24", s.h24)
             .put("anim", s.anim)
             .put("haptics", s.haptics)
             .put("name", s.name)
+            .put("nick", s.nick)
+            .put("roll", s.roll)
+            .put("reg", s.reg)
+            .put("branch", s.branch)
+            .put("college", s.college)
+            .put("bioTarget", s.bioTarget)
+            .put("semPrompted", s.semPrompted)
+            .put("lastMonthPrompt", s.lastMonthPrompt)
             .put("lastBackup", s.lastBackup)
             .put("created", s.created)
             .put("remindDaily", s.remindDaily)
@@ -234,7 +256,8 @@ object Backup {
             subjects.put(
                 JSONObject().put("id", x.id).put("name", x.name).put("code", x.code).put("teacher", x.teacher)
                     .put("color", x.color).put("target", x.target ?: JSONObject.NULL)
-                    .put("baseAtt", x.baseAtt).put("baseTot", x.baseTot),
+                    .put("baseAtt", x.baseAtt).put("baseTot", x.baseTot)
+                    .put("kind", if (x.kind == SubjectKind.LAB) "lab" else "lecture").put("labW", x.labW),
             )
         }
 
@@ -268,7 +291,9 @@ object Backup {
                         .put("start", e.start?.let { timeStr(it) } ?: "").put("end", e.end?.let { timeStr(it) } ?: ""),
                 )
             }
-            records.put(date.toString(), JSONObject().put("slots", slots).put("extras", extras).put("note", r.note).put("holiday", r.holiday))
+            val rj = JSONObject().put("slots", slots).put("extras", extras).put("note", r.note).put("holiday", r.holiday)
+            r.bio?.let { b -> rj.put("bio", JSONObject().put("p", b.present).put("in", b.inAt?.let { t -> timeStr(t) } ?: "").put("out", b.outAt?.let { t -> timeStr(t) } ?: "")) }
+            records.put(date.toString(), rj)
         }
 
         return JSONObject().put("app", APP).put("v", VERSION).put("settings", settings)

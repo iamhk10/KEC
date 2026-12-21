@@ -35,10 +35,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.iamhk10.kec.BuildConfig
 import com.iamhk10.kec.ConfirmRequest
 import com.iamhk10.kec.KecViewModel
 import com.iamhk10.kec.Sheet
 import com.iamhk10.kec.core.Accent
+import com.iamhk10.kec.data.UpdateState
 import com.iamhk10.kec.core.Backup
 import com.iamhk10.kec.core.Core
 import com.iamhk10.kec.core.Db
@@ -52,14 +54,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-private fun writeText(ctx: Context, uri: Uri, text: String): Boolean = try {
-    ctx.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) } != null
-} catch (e: Exception) { false }
-
-private fun readText(ctx: Context, uri: Uri): String? = try {
-    ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
-} catch (e: Exception) { null }
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MoreScreen(vm: KecViewModel, today: LocalDate) {
@@ -69,23 +63,7 @@ fun MoreScreen(vm: KecViewModel, today: LocalDate) {
     val ctx = LocalContext.current
     val stamp = today.toString()
 
-    val exportJson = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) {
-            if (writeText(ctx, uri, Backup.export(vm.db))) { vm.markBackedUp(); vm.toast("Backup saved") } else vm.toast("Couldn't save the backup")
-        }
-    }
-    val exportCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
-        if (uri != null) vm.toast(if (writeText(ctx, uri, Core.toCSV(vm.db))) "CSV saved" else "Couldn't save the CSV")
-    }
-    val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            val text = readText(ctx, uri)
-            if (text == null) vm.toast("Couldn't read that file") else {
-                val r = Backup.parseImport(text)
-                if (r.ok) vm.sheet = Sheet.ImportPreview(r) else vm.toast(r.error ?: "That doesn't look like a KEC backup")
-            }
-        }
-    }
+    val backup = rememberBackupActions(vm)
     val askNotif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (!granted) vm.toast("Notification permission denied \u2014 allow it in your phone settings")
     }
@@ -100,9 +78,7 @@ fun MoreScreen(vm: KecViewModel, today: LocalDate) {
     ) {
         item { ScreenHeader(vm, "More", "Settings & backup") }
 
-        item { Section("Profile") {
-            KTextField(s.name, { v -> vm.setSettings { it.copy(name = v.take(40)) } }, "Your name (optional)")
-        } }
+        item { ProfileCard(vm) }
 
         item { Section("Appearance") {
             SegmentedControl(
@@ -132,6 +108,9 @@ fun MoreScreen(vm: KecViewModel, today: LocalDate) {
         item { Section("Attendance rules") {
             RowField("Target attendance", "Your required minimum \u2014 75% by default") {
                 Stepper(s.target, 1, 100, { v -> vm.setSettings { it.copy(target = v) } }, unit = "%")
+            }
+            RowField("Biometric target", "Minimum % for the college biometric record") {
+                Stepper(s.bioTarget, 1, 100, { v -> vm.setSettings { it.copy(bioTarget = v) } }, unit = "%")
             }
             SwitchRow("Duty leave counts as present", "On: duty / medical leave counts like a present class", s.dutyCounts) { v -> vm.setSettings { it.copy(dutyCounts = v) } }
             Spacer(Modifier.height(6.dp))
@@ -194,33 +173,24 @@ fun MoreScreen(vm: KecViewModel, today: LocalDate) {
             )
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                KButton("Export file", { exportJson.launch("KEC-backup-$stamp.json") }, Modifier.weight(1f), BtnKind.PRIMARY, KIcons.Download, small = true)
-                KButton("Import file", { importFile.launch(arrayOf("application/json", "text/plain", "*/*")) }, Modifier.weight(1f), BtnKind.OUTLINE, KIcons.Upload, small = true)
+                KButton("Export file", { backup.exportFile() }, Modifier.weight(1f), BtnKind.PRIMARY, KIcons.Download, small = true)
+                KButton("Import file", { backup.importFile() }, Modifier.weight(1f), BtnKind.OUTLINE, KIcons.Upload, small = true)
             }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                KButton("Share", {
-                    val send = Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"; putExtra(Intent.EXTRA_SUBJECT, "KEC backup $stamp"); putExtra(Intent.EXTRA_TEXT, Backup.export(vm.db))
-                    }
-                    ctx.startActivity(Intent.createChooser(send, "Share backup").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    vm.markBackedUp()
-                }, Modifier.weight(1f), BtnKind.OUTLINE, KIcons.Share, small = true)
-                KButton("Copy", {
-                    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    cm.setPrimaryClip(ClipData.newPlainText("KEC backup", Backup.export(vm.db)))
-                    vm.markBackedUp(); vm.toast("Backup copied to clipboard")
-                }, Modifier.weight(1f), BtnKind.OUTLINE, KIcons.Copy, small = true)
+                KButton("Share", { backup.share() }, Modifier.weight(1f), BtnKind.OUTLINE, KIcons.Share, small = true)
+                KButton("Copy", { backup.copy() }, Modifier.weight(1f), BtnKind.OUTLINE, KIcons.Copy, small = true)
                 KButton("Paste", { vm.sheet = Sheet.Paste }, Modifier.weight(1f), BtnKind.OUTLINE, KIcons.List, small = true)
             }
             Spacer(Modifier.height(8.dp))
-            KButton("Export CSV (for Excel)", { exportCsv.launch("KEC-attendance-$stamp.csv") }, Modifier.fillMaxWidth(), BtnKind.GHOST, KIcons.Table, small = true)
+            KButton("Export CSV (for Excel)", { backup.exportCsv() }, Modifier.fillMaxWidth(), BtnKind.GHOST, KIcons.Table, small = true)
             Spacer(Modifier.height(8.dp))
             Text("Backups from the KEC website import here too, and app backups work on the website.", style = MaterialTheme.typography.bodySmall, color = c.ink3)
         } }
 
         item { Section("App") {
-            MenuItem(KIcons.Info, "About KEC", "Version 2.0 \u00b7 features, privacy and credits", { vm.sheet = Sheet.About }, trailing = KIcons.Right)
+            UpdateItem(vm)
+            MenuItem(KIcons.Info, "About KEC", "Version ${BuildConfig.VERSION_NAME} \u00b7 features, privacy and credits", { vm.sheet = Sheet.About }, trailing = KIcons.Right)
             MenuItem(KIcons.Widget, "Home-screen widget", "Long-press your home screen \u2192 Widgets \u2192 KEC", { vm.toast("Long-press your home screen, then pick Widgets \u2192 KEC") })
             MenuItem(KIcons.Spark, "Load sample data", "Try the app with demo data (undo available)", {
                 vm.ask(ConfirmRequest("Load sample data?", "Your current data will be replaced with demo data. You can undo this right after.", "Load sample") { vm.loadSample(); vm.toastUndo("Sample data loaded") })
@@ -240,4 +210,44 @@ private fun Section(title: String, content: @Composable () -> Unit) {
         SectionTitle(title)
         KCard(Modifier.fillMaxWidth()) { content() }
     }
+}
+
+@Composable
+private fun ProfileCard(vm: KecViewModel) {
+    val s = vm.db.settings
+    val c = KecTheme.c
+    val shown = s.name.ifBlank { "Your profile" }
+    val line = listOf(s.branch, s.roll.takeIf { it.isNotBlank() }?.let { "Roll $it" }).filterNotNull().filter { it.isNotBlank() }.joinToString(" \u00b7 ")
+    Column(Modifier.padding(horizontal = 20.dp).staggerIn(0)) {
+        SectionTitle("Profile")
+        KCard(Modifier.fillMaxWidth().bounceClick { vm.sheet = Sheet.Profile }) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Avatar(vm.photo, s.nick.ifBlank { s.name }, 68.dp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(shown, style = MaterialTheme.typography.titleMedium, color = c.ink, maxLines = 1)
+                    if (s.nick.isNotBlank()) Text("\u201c${s.nick}\u201d", style = MaterialTheme.typography.bodyMedium, color = c.acc, maxLines = 1)
+                    Text(if (line.isEmpty()) s.college else line, style = MaterialTheme.typography.bodySmall, color = c.ink3, maxLines = 2)
+                }
+                Icon(KIcons.Edit, "Edit profile", Modifier.size(20.dp), tint = c.ink3)
+            }
+        }
+    }
+}
+
+@Composable
+fun UpdateItem(vm: KecViewModel) {
+    val ctx = LocalContext.current
+    val u = vm.update
+    val (title, sub) = when (u) {
+        UpdateState.Idle -> "Check for updates" to "Looks for a newer KEC on GitHub"
+        UpdateState.Checking -> "Checking\u2026" to "Contacting GitHub"
+        UpdateState.UpToDate -> "You're up to date" to "Tap to check again"
+        is UpdateState.Available -> "Update available (build ${u.build})" to "Tap to download the new APK"
+        is UpdateState.Failed -> "Couldn't check" to u.message + " \u00b7 tap to retry"
+    }
+    MenuItem(KIcons.Refresh, title, sub, {
+        if (u is UpdateState.Available) {
+            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        } else vm.checkUpdate()
+    }, if (u is UpdateState.Available) Tone.OK else Tone.ACC)
 }

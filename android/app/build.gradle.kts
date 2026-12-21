@@ -4,6 +4,12 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// CI passes -PbuildNumber=<run number>; the in-app update check compares it with the latest release.
+val buildNumber = (project.findProperty("buildNumber") as String?)?.toIntOrNull() ?: 1
+// Optional stable signing key (app/kec.jks + KEC_KEYSTORE_PASS), restored by CI from repository secrets.
+val kecKeystore = file("kec.jks")
+val kecKeystorePass: String? = System.getenv("KEC_KEYSTORE_PASS")
+
 android {
     namespace = "com.iamhk10.kec"
     compileSdk = 35
@@ -12,15 +18,27 @@ android {
         applicationId = "com.iamhk10.kec"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "2.0.0"
+        versionCode = buildNumber
+        versionName = "2.2"
+        buildConfigField("int", "BUILD_NUMBER", "$buildNumber")
+    }
+
+    signingConfigs {
+        if (kecKeystore.exists() && !kecKeystorePass.isNullOrEmpty()) {
+            create("kec") {
+                storeFile = kecKeystore
+                storePassword = kecKeystorePass
+                keyAlias = "kec"
+                keyPassword = kecKeystorePass
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Signed with the debug key so the APK installs directly. Use your own keystore for Play Store.
-            signingConfig = signingConfigs.getByName("debug")
+            // A stable key (when configured) lets new builds install over old ones; otherwise the debug key is used.
+            signingConfig = signingConfigs.findByName("kec") ?: signingConfigs.getByName("debug")
         }
     }
 
@@ -30,7 +48,7 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
 
     testOptions { unitTests.isReturnDefaultValues = true }
 

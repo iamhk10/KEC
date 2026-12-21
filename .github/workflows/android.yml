@@ -25,11 +25,19 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
+      - name: Restore signing key (optional)
+        env:
+          KEYSTORE_B64: ${{ secrets.KEC_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then echo "$KEYSTORE_B64" | base64 -d > android/app/kec.jks; echo "signing key restored"; fi
+
       - name: Unit tests + release APK
         working-directory: android
+        env:
+          KEC_KEYSTORE_PASS: ${{ secrets.KEC_KEYSTORE_PASS }}
         run: |
           set +e
-          gradle --no-daemon --console=plain --continue testDebugUnitTest assembleRelease > ../build.log 2>&1
+          gradle --no-daemon --console=plain --continue -PbuildNumber=${{ github.run_number }} testDebugUnitTest assembleRelease > ../build.log 2>&1
           echo $? > ../build.status
           exit 0
 
@@ -86,5 +94,6 @@ jobs:
         run: |
           gh release delete latest --cleanup-tag -y || true
           gh release create latest out/KEC.apk --title "KEC for Android (latest build)" \
-            --notes "Auto-built from ${GITHUB_SHA}. Download KEC.apk and install it (allow install from unknown sources)." \
+            --notes "build:${{ github.run_number }}
+          Auto-built from ${GITHUB_SHA}. Download KEC.apk and install it (allow install from unknown sources)." \
             --target "${GITHUB_SHA}"

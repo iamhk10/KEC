@@ -263,6 +263,8 @@ object Core {
             target = s.target?.takeIf { it >= 1 }?.coerceIn(1, 100),
             baseAtt = ba,
             baseTot = bt,
+            kind = s.kind,
+            labW = s.labW.coerceIn(1, 6),
         )
     }
 
@@ -294,15 +296,21 @@ object Core {
 
     // ------------------------------------------------------------------ timetable
 
-    fun suggestSlot(db: Db, day: Int): Pair<Int, Int> {
+    /** Minutes a timetable entry of [s] takes: a lab is one long session, lectures are [count] x lecture length. */
+    fun entryLength(db: Db, s: Subject?, count: Int): Int =
+        if (s?.kind == SubjectKind.LAB) db.settings.labLen else db.settings.periodLen * weight(count)
+
+    /** Attendance an entry gives: one lab session gives the subject's lab weight, N lectures give N. */
+    fun entryWeight(s: Subject?, count: Int): Int = if (s?.kind == SubjectKind.LAB) weight(s.labW) else weight(count)
+
+    /** Next free slot of [len] minutes: after the last class of the day, never crossing the lunch break. */
+    fun suggestSlot(db: Db, day: Int, len: Int = db.settings.periodLen): Pair<Int, Int> {
         val arr = db.timetable[day].orEmpty()
-        val len = db.settings.periodLen
         val l = db.settings.lunch
-        var start = if (arr.isNotEmpty()) arr.last().end else 10 * 60
+        var start = if (arr.isNotEmpty()) arr.maxOf { it.end } else 10 * 60
         if (l.on && start >= l.start && start < l.end) start = l.end
         var end = start + len
-        if (l.on && start < l.start && end > l.start) end = l.start
-        if (end <= start) end = start + len
+        if (l.on && start < l.start && end > l.start) { start = l.end; end = start + len }
         start = start.coerceIn(0, 1438)
         end = end.coerceIn(start + 1, 1439)
         return start to end
@@ -470,6 +478,93 @@ object Core {
         return Counts(db.subjects.size, db.timetable.values.sumOf { it.size }, db.records.size, marks)
     }
 
+    /** True until the user has marked anything: the app then asks when the semester started. */
+    fun needsSemesterPrompt(db: Db): Boolean =
+        db.settings.semStart == null && !db.settings.semPrompted && db.records.values.none { it.slots.values.any { s -> s.st != null } || it.extras.isNotEmpty() || it.bio != null }
+
+    // ------------------------------------------------------------------ biometric
+
+    fun setBio(db: Db, date: LocalDate, bio: Bio?): Db = editRecord(db, date) { it.copy(bio = bio) }
+
+    fun bioStat(db: Db, from: LocalDate? = null, to: LocalDate? = null): BioStat {
+        var p = 0; var a = 0
+        for ((d, r) in db.records) {
+            if (isSunday(d) || r.holiday.isNotEmpty()) continue
+            if (from != null && d.isBefore(from)) continue
+            if (to != null && d.isAfter(to)) continue
+            val b = r.bio ?: continue
+            if (b.present) p++ else a++
+        }
+        return BioStat(p, a, db.settings.bioTarget)
+    }
+
+    // ------------------------------------------------------------------ monthly report
+
+    val MONTH_NAMES = listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
+
+    fun monthReport(db: Db, ym: java.time.YearMonth): MonthReport {
+        val per = LinkedHashMap<String, Tally>()
+        val total = Tally(0, 0)
+        val hol = ArrayList<Pair<LocalDate, String>>()
+        var days = 0
+        var bp = 0; var ba = 0
+        for (date in db.records.keys.sorted()) {
+            if (java.time.YearMonth.from(date) != ym || isSunday(date)) continue
+            val rec = db.records.getValue(date)
+            if (rec.holiday.isNotEmpty()) { hol.add(date to rec.holiday); continue }
+            var any = false
+            fun tally(sid: String, st: Status?, w: Int) {
+                if (st == null) return
+                any = true
+                applyItem(per.getOrPut(sid) { Tally(0, 0) }, st, w, db.settings.dutyCounts)
+                applyItem(total, st, w, db.settings.dutyCounts)
+            }
+            for (s in rec.slots.values) tally(s.sid, s.st, s.w)
+            for (e in rec.extras) tally(e.sid, e.st, e.w)
+            rec.bio?.let { if (it.present) bp++ else ba++; any = true }
+            if (any) days++
+        }
+        val subs = db.subjects.mapNotNull { s -> per[s.id]?.let { SubjectMonth(s.id, it.p, it.a, it.c, it.d, it.att, it.tot) } }
+        return MonthReport(ym, total.att, total.tot, total.p, total.a, total.c, total.d, subs, BioStat(bp, ba, db.settings.bioTarget), hol, days, db.settings.target)
+    }
+
+    /** Months from the first record (or semester start) up to [today]'s month, newest first. */
+    fun reportMonths(db: Db, today: LocalDate): List<java.time.YearMonth> {
+        val first = listOfNotNull(db.records.keys.minOrNull(), db.settings.semStart).minOrNull() ?: return emptyList()
+        val out = ArrayList<java.time.YearMonth>()
+        var m = java.time.YearMonth.from(today)
+        val start = java.time.YearMonth.from(first)
+        while (!m.isBefore(start) && out.size < 60) { out.add(m); m = m.minusMonths(1) }
+        return out
+    }
+
+    fun reportText(db: Db, r: MonthReport): String {
+        val s = db.settings
+        val sb = StringBuilder()
+        sb.append("KEC \u2014 Monthly attendance report\n")
+        sb.append(MONTH_NAMES[r.month.monthValue - 1]).append(' ').append(r.month.year).append('\n')
+        val who = listOf(s.nick.ifEmpty { s.name }, s.roll.takeIf { it.isNotEmpty() }?.let { "Roll $it" }, s.reg.takeIf { it.isNotEmpty() }?.let { "Reg $it" }, s.branch.ifEmpty { null }).filterNotNull().filter { it.isNotEmpty() }
+        if (who.isNotEmpty()) sb.append(who.joinToString(" \u00b7 ")).append('\n')
+        if (s.college.isNotEmpty()) sb.append(s.college).append('\n')
+        sb.append('\n')
+        sb.append("Class attendance: ").append(fmtPct(r.pct)).append(" (").append(r.att).append('/').append(r.tot).append(") \u00b7 target ").append(r.target).append("%\n")
+        sb.append("Present ").append(r.p).append(", absent ").append(r.a).append(", cancelled ").append(r.c).append(", duty ").append(r.d).append('\n')
+        if (r.bio.total > 0) sb.append("Biometric: ").append(fmtPct(r.bio.pct)).append(" (").append(r.bio.present).append('/').append(r.bio.total).append(" days) \u00b7 target ").append(r.bio.target).append("%\n")
+        sb.append("Days with marks: ").append(r.daysMarked).append('\n')
+        if (r.subjects.isNotEmpty()) {
+            sb.append("\nSubjects\n")
+            for (x in r.subjects) {
+                val sj = db.subject(x.sid) ?: continue
+                sb.append("\u2022 ").append(sj.name).append(": ").append(fmtPct(x.pct)).append(" (").append(x.att).append('/').append(x.tot).append(")\n")
+            }
+        }
+        if (r.holidays.isNotEmpty()) {
+            sb.append("\nHolidays\n")
+            for ((d, n) in r.holidays) sb.append("\u2022 ").append(d.dayOfMonth).append(' ').append(MONTH_NAMES[d.monthValue - 1].take(3)).append(" \u2014 ").append(n).append('\n')
+        }
+        return sb.toString().trimEnd()
+    }
+
     // ------------------------------------------------------------------ merge / CSV / sample
 
     /** Adds [inc] into [base]; for the same subject / slot / day the incoming data wins. Settings stay as in [base]. */
@@ -504,6 +599,7 @@ object Core {
             val next = cur.copy(
                 slots = slots, extras = extras,
                 note = r.note.ifEmpty { cur.note }, holiday = r.holiday.ifEmpty { cur.holiday },
+                bio = r.bio ?: cur.bio,
             )
             if (next.isEmpty) recs.remove(date) else recs[date] = next
         }
@@ -525,6 +621,9 @@ object Core {
             }
             val items = rec.slots.values.map { Row(it.sid, it.st, it.start, it.end, it.w) } +
                 rec.extras.map { Row(it.sid, it.st, it.start, it.end, it.w) }
+            rec.bio?.let { b ->
+                rows.add(listOf(date.toString(), day, b.inAt?.let { t -> fmtTime(t, true) } ?: "", b.outAt?.let { t -> fmtTime(t, true) } ?: "", "Biometric", "", if (b.present) "Present" else "Absent", ""))
+            }
             for (row in items.sortedBy { it.start ?: 0 }) {
                 val st = row.st ?: continue
                 val s = db.subject(row.sid)
@@ -549,17 +648,22 @@ object Core {
             "Engineering Mathematics" to "MA101", "Engineering Physics" to "PH101", "Basic Electrical Engg" to "EE101",
             "Programming in C" to "CS101", "Communication Skills" to "HS101", "Physics Lab" to "PH191",
         )
-        for ((n, c) in names) db = addSubject(db, Subject("", n, c)).first
+        for ((n, c) in names) db = addSubject(db, Subject("", n, c, kind = if (c == "PH191") SubjectKind.LAB else SubjectKind.LECTURE)).first
         val s = db.subjects
-        val plan = mapOf(1 to listOf(0, 1, 2, 3), 2 to listOf(1, 0, 3, 4), 3 to listOf(2, 3, 0, 1), 4 to listOf(4, 2, 1, 0), 5 to listOf(3, 0, 2, 4), 6 to listOf(5, 5))
+        // (subject index, lectures in a row). Lunch 1:20-2:00 PM is skipped automatically.
+        val plan = mapOf(
+            1 to listOf(0 to 1, 1 to 1, 2 to 1, 3 to 1, 4 to 1),
+            2 to listOf(1 to 2, 0 to 1, 3 to 1, 4 to 1),
+            3 to listOf(2 to 1, 3 to 1, 0 to 1, 1 to 1, 2 to 1),
+            4 to listOf(4 to 1, 2 to 1, 1 to 1, 0 to 1, 3 to 1),
+            5 to listOf(3 to 2, 0 to 1, 2 to 1, 1 to 1),
+            6 to listOf(5 to 1, 4 to 1, 0 to 1),
+        )
         for ((d, subs) in plan) {
-            var t = 10 * 60
-            for (si in subs) {
-                if (t == 13 * 60) t = 13 * 60 + 45
-                val lab = si == 5
-                val len = if (lab) 90 else 50
-                db = addEntry(db, d, s[si].id, t, t + len, if (lab) "Lab 2" else "R-" + (100 + (si * 7) % 9), if (lab) 2 else 1)
-                t += len
+            for ((si, count) in subs) {
+                val sj = s[si]
+                val (start, end) = suggestSlot(db, d, entryLength(db, sj, count))
+                db = addEntry(db, d, sj.id, start, end, if (sj.kind == SubjectKind.LAB) "Lab 2" else "R-" + (100 + (si * 7) % 9), entryWeight(sj, count))
             }
         }
         var seed = 7L
@@ -572,6 +676,8 @@ object Core {
                 val r = rnd()
                 db = setStatus(db, date, item, if (r < 0.78) Status.P else if (r < 0.95) Status.A else Status.C)
             }
+            val b = rnd()
+            db = setBio(db, date, if (b < 0.88) Bio(true, 9 * 60 + 20 + (rnd() * 40).toInt(), 15 * 60 + 30 + (rnd() * 60).toInt()) else Bio(false))
         }
         db = db.copy(
             settings = db.settings.copy(semStart = today.minusDays(40), semEnd = today.plusDays(70)),

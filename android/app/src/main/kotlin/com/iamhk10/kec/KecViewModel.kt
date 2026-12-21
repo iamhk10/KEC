@@ -10,7 +10,13 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.iamhk10.kec.core.*
+import com.iamhk10.kec.data.ProfilePhoto
 import com.iamhk10.kec.data.Store
+import com.iamhk10.kec.data.UpdateChecker
+import com.iamhk10.kec.data.UpdateState
+import androidx.compose.ui.graphics.ImageBitmap
+import android.net.Uri
+import java.time.YearMonth
 import com.iamhk10.kec.notify.Reminders
 import com.iamhk10.kec.widget.KecWidget
 import androidx.glance.appwidget.updateAll
@@ -28,7 +34,7 @@ enum class Tab(val label: String, val title: String) {
     MORE("More", "More"),
 }
 
-enum class StatsView { SUBJECTS, CALENDAR, INSIGHTS }
+enum class StatsView(val label: String) { SUBJECTS("Subjects"), BIOMETRIC("Biometric"), CALENDAR("Calendar"), INSIGHTS("Insights"), REPORTS("Reports") }
 enum class CalcMode { LIVE, MANUAL, PLAN }
 
 sealed interface Sheet {
@@ -42,6 +48,10 @@ sealed interface Sheet {
     data class CopyDay(val from: Int) : Sheet
     data class ImportPreview(val result: ImportResult) : Sheet
     data object About : Sheet
+    data object Profile : Sheet
+    data class SemesterStart(val then: () -> Unit) : Sheet
+    data class Report(val month: YearMonth) : Sheet
+    data class MonthPrompt(val month: YearMonth) : Sheet
     data object Paste : Sheet
 }
 
@@ -80,8 +90,57 @@ class KecViewModel(private val app: Application) : AndroidViewModel(app) {
     private var prev: Db? = null
     private var saveJob: Job? = null
 
+    var photo by mutableStateOf<ImageBitmap?>(null)
+        private set
+    var update by mutableStateOf<UpdateState>(UpdateState.Idle)
+        private set
+
     init {
         manualTarget = db.settings.target
+        viewModelScope.launch(Dispatchers.IO) { photo = ProfilePhoto.load(app) }
+    }
+
+    // ------------------------------------------------------------ profile photo / updates
+
+    fun setPhoto(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            if (ProfilePhoto.save(app, uri)) { photo = ProfilePhoto.load(app); toast("Profile photo updated") }
+            else toast("Could not use that picture")
+        }
+    }
+
+    fun removePhoto() {
+        ProfilePhoto.delete(app)
+        photo = null
+    }
+
+    fun checkUpdate() {
+        if (update is UpdateState.Checking) return
+        update = UpdateState.Checking
+        viewModelScope.launch { update = UpdateChecker.check() }
+    }
+
+    // ------------------------------------------------------------ first-mark question, monthly popup
+
+    /** Runs [action]; but the very first time, asks "when did the semester start?" before anything is marked. */
+    fun guardFirstMark(action: () -> Unit) {
+        if (Core.needsSemesterPrompt(db)) sheet = Sheet.SemesterStart(action) else action()
+    }
+
+    fun saveSemester(start: LocalDate?, end: LocalDate?) {
+        setSettings { it.copy(semStart = start ?: it.semStart, semEnd = end ?: it.semEnd, semPrompted = true) }
+    }
+
+    /** Called when the app opens: once per new month, offer last month's report and a backup. */
+    fun maybeMonthlyPrompt() {
+        val now = YearMonth.now()
+        val key = now.toString()
+        val s = db.settings
+        if (s.lastMonthPrompt == key) return
+        val prevMonth = now.minusMonths(1)
+        val hasHistory = Core.monthReport(db, prevMonth).hasData
+        setSettings { it.copy(lastMonthPrompt = key) }
+        if (hasHistory && sheet == null) sheet = Sheet.MonthPrompt(prevMonth)
     }
 
     // ------------------------------------------------------------ state changes

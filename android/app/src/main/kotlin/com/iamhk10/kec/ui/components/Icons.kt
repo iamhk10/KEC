@@ -72,4 +72,12 @@ object KIcons {
     val Widget = build("widget", rr(3.5f, 3.5f, 7f, 7f, 1.5f), rr(13.5f, 3.5f, 7f, 7f, 1.5f), rr(3.5f, 13.5f, 7f, 7f, 1.5f), rr(13.5f, 13.5f, 7f, 7f, 1.5f))
     val Down = build("down", "M5 9.5l7 7 7-7")
     val Person = build("person", circ(12f, 8f, 4f), "M4.5 20.5c.6-4 3.6-6 7.5-6s6.9 2 7.5 6")
+    val Flask = build("flask", "M9.5 3h5M10.5 3v6.2L5 18.4A2 2 0 0 0 6.7 21.5h10.6A2 2 0 0 0 19 18.4L13.5 9.2V3", "M7.8 15h8.4")
+    val Fingerprint = build(
+        "fingerprint", "M12 4a7 7 0 0 0-7 7v1.5", "M19 12.5V11a7 7 0 0 0-3-5.7", "M12 8a3 3 0 0 0-3 3v1.5c0 2-.6 3.7-1.6 5.2",
+        "M12 11v1.5c0 3-1 5.2-2.4 7", "M15 11.5c0 3.2-.8 5.6-2 7.5", "M18.5 14.5c-.2 1.8-.7 3.2-1.5 4.5",
+    )
+    val Camera = build("camera", "M4 8.5h3l1.6-2.5h6.8L17 8.5h3v11H4z", circ(12f, 14f, 3.2f))
+    val Refresh = build("refresh", "M20 11.5a8 8 0 1 0-1.4 5.5M20 4.5v6h-6")
+    val Report = build("report", "M6.5 3h8l4 4v14h-12z", "M14.5 3v4h4", "M9 13h6.5M9 17h6.5M9 9.5h2.5")
 }

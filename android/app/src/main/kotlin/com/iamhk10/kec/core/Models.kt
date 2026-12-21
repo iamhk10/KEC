@@ -21,8 +21,8 @@ enum class Accent(val id: String) {
     }
 }
 
-/** Times are minutes since midnight. */
-data class Lunch(val on: Boolean = true, val start: Int = 13 * 60, val end: Int = 13 * 60 + 45)
+/** Times are minutes since midnight. Default lunch: 1:20 PM \u2013 2:00 PM (40 minutes). */
+data class Lunch(val on: Boolean = true, val start: Int = 13 * 60 + 20, val end: Int = 14 * 60)
 
 data class Settings(
     val theme: ThemeMode = ThemeMode.LIGHT,
@@ -33,12 +33,25 @@ data class Settings(
     val days: List<Int> = listOf(1, 2, 3, 4, 5, 6),
     val semStart: LocalDate? = null,
     val semEnd: LocalDate? = null,
+    /** Length of one lecture in minutes (two lectures back-to-back = 100). */
     val periodLen: Int = 50,
+    /** Length of one lab session in minutes. */
+    val labLen: Int = 180,
     val dutyCounts: Boolean = true,
     val h24: Boolean = false,
     val anim: Boolean = true,
     val haptics: Boolean = true,
     val name: String = "",
+    val nick: String = "",
+    val roll: String = "",
+    val reg: String = "",
+    val branch: String = "",
+    val college: String = "Katihar Engineering College",
+    val bioTarget: Int = 75,
+    /** The \"when did the semester start?\" question has been asked (or answered). */
+    val semPrompted: Boolean = false,
+    /** yyyy-MM of the last monthly report / backup pop-up. */
+    val lastMonthPrompt: String = "",
     val lastBackup: Long = 0L,
     val created: Long = System.currentTimeMillis(),
     // Android-only
@@ -47,6 +60,8 @@ data class Settings(
     val remindClass: Boolean = false,
     val remindClassBefore: Int = 10,
 )
+
+enum class SubjectKind { LECTURE, LAB }
 
 data class Subject(
     val id: String,
@@ -59,6 +74,9 @@ data class Subject(
     /** Attendance carried over from before the app was used. */
     val baseAtt: Int = 0,
     val baseTot: Int = 0,
+    val kind: SubjectKind = SubjectKind.LECTURE,
+    /** How many attendance one lab session gives. */
+    val labW: Int = 1,
 )
 
 /** One timetable slot on a weekday. [w] = how many classes it counts as (lab / double period). */
@@ -77,13 +95,17 @@ data class Slot(val sid: String, val st: Status?, val w: Int = 1, val start: Int
 /** A class outside the timetable (makeup / extra). */
 data class Extra(val id: String, val sid: String, val st: Status, val w: Int = 1, val start: Int? = null, val end: Int? = null)
 
+/** Biometric (fingerprint) punch of one day: present / absent, with optional in & out times. */
+data class Bio(val present: Boolean, val inAt: Int? = null, val outAt: Int? = null)
+
 data class DayRecord(
     val slots: Map<String, Slot> = emptyMap(),
     val extras: List<Extra> = emptyList(),
     val note: String = "",
     val holiday: String = "",
+    val bio: Bio? = null,
 ) {
-    val isEmpty: Boolean get() = slots.isEmpty() && extras.isEmpty() && note.isEmpty() && holiday.isEmpty()
+    val isEmpty: Boolean get() = slots.isEmpty() && extras.isEmpty() && note.isEmpty() && holiday.isEmpty() && bio == null
 }
 
 data class Db(
@@ -173,3 +195,32 @@ data class RangeStats(val p: Int, val a: Int) {
 }
 
 data class Counts(val subjects: Int, val entries: Int, val days: Int, val marks: Int)
+
+/** Biometric attendance totals. Only working, non-holiday days with a punch recorded are counted. */
+data class BioStat(val present: Int, val absent: Int, val target: Int) {
+    val total: Int get() = present + absent
+    val pct: Double? get() = if (total > 0) present * 100.0 / total else null
+    val advice: Advice get() = Core.advice(present, total, target)
+}
+
+data class SubjectMonth(val sid: String, val p: Int, val a: Int, val c: Int, val d: Int, val att: Int, val tot: Int) {
+    val pct: Double? get() = if (tot > 0) att * 100.0 / tot else null
+}
+
+data class MonthReport(
+    val month: java.time.YearMonth,
+    val att: Int,
+    val tot: Int,
+    val p: Int,
+    val a: Int,
+    val c: Int,
+    val d: Int,
+    val subjects: List<SubjectMonth>,
+    val bio: BioStat,
+    val holidays: List<Pair<LocalDate, String>>,
+    val daysMarked: Int,
+    val target: Int,
+) {
+    val pct: Double? get() = if (tot > 0) att * 100.0 / tot else null
+    val hasData: Boolean get() = tot > 0 || c > 0 || bio.total > 0 || holidays.isNotEmpty()
+}

@@ -94,6 +94,11 @@ private fun KecRoot(vm: KecViewModel, activity: ComponentActivity) {
         }
     }
 
+    LaunchedEffect(today.year, today.monthValue) {
+        delay(900)
+        vm.maybeMonthlyPrompt()
+    }
+
     KecApp(s.theme, s.accent) {
         CompositionLocalProvider(LocalAnim provides s.anim, LocalHaptics provides s.haptics) {
             val c = KecTheme.c

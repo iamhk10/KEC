@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.iamhk10.kec.BuildConfig
 import com.iamhk10.kec.ConfirmRequest
 import com.iamhk10.kec.KecViewModel
 import com.iamhk10.kec.Sheet
@@ -39,6 +40,7 @@ import com.iamhk10.kec.core.ItemKind
 import com.iamhk10.kec.core.PlanItem
 import com.iamhk10.kec.core.Status
 import com.iamhk10.kec.core.Subject
+import com.iamhk10.kec.core.SubjectKind
 import com.iamhk10.kec.ui.adviceText
 import com.iamhk10.kec.ui.adviceTone
 import com.iamhk10.kec.ui.components.*
@@ -52,8 +54,10 @@ import java.time.LocalDate
 
 @Composable
 fun SheetHost(vm: KecViewModel, today: LocalDate) {
-    val dismiss = { vm.sheet = null }
-    when (val sh = vm.sheet) {
+    val shown = vm.sheet
+    // a sheet that finishes closing must not wipe out a different sheet opened meanwhile
+    val dismiss = { if (vm.sheet == shown) vm.sheet = null }
+    when (val sh = shown) {
         null -> {}
         is Sheet.ClassMenu -> ClassMenuSheet(vm, sh, dismiss)
         is Sheet.Swap -> SwapSheet(vm, sh, dismiss)
@@ -64,7 +68,11 @@ fun SheetHost(vm: KecViewModel, today: LocalDate) {
         is Sheet.EntryEdit -> EntryEditSheet(vm, sh.day, sh.id, dismiss)
         is Sheet.CopyDay -> CopyDaySheet(vm, sh.from, dismiss)
         is Sheet.ImportPreview -> ImportPreviewSheet(vm, sh.result, dismiss)
-        Sheet.About -> AboutSheet(dismiss)
+        Sheet.About -> AboutSheet(vm, dismiss)
+        Sheet.Profile -> ProfileSheet(vm, dismiss)
+        is Sheet.SemesterStart -> SemesterStartSheet(vm, sh, dismiss)
+        is Sheet.Report -> ReportSheet(vm, sh.month, dismiss)
+        is Sheet.MonthPrompt -> MonthPromptSheet(vm, sh.month, dismiss)
         Sheet.Paste -> PasteSheet(vm, dismiss)
     }
     ConfirmHost(vm)
@@ -138,8 +146,10 @@ private fun ExtraSheet(vm: KecViewModel, date: LocalDate, dismiss: () -> Unit) {
         KButton("Add", {
             val id = sid
             if (id != null && (!timed || end > start)) {
-                vm.commit(Core.addExtra(vm.db, date, id, st, w, if (timed) start else null, if (timed) end else null))
-                vm.toastUndo("Extra class added")
+                vm.guardFirstMark {
+                    vm.commit(Core.addExtra(vm.db, date, id, st, w, if (timed) start else null, if (timed) end else null))
+                    vm.toastUndo("Extra class added")
+                }
                 close()
             } else vm.toast("End time must be after the start time")
         }, Modifier.weight(1f), BtnKind.PRIMARY, enabled = sid != null)
@@ -210,6 +220,7 @@ private fun SubjectDetailSheet(vm: KecViewModel, id: String, today: LocalDate, d
         KButton("Edit", { vm.sheet = Sheet.SubjectEdit(id) }, Modifier.weight(1f), BtnKind.OUTLINE, KIcons.Edit)
         KButton("Calculator", { vm.calcSid = id; vm.calcTarget = null; vm.tab = Tab.CALC; close() }, Modifier.weight(1f), BtnKind.PRIMARY, KIcons.Calc)
     }) {
+        KChip(if (s.kind == SubjectKind.LAB) "Lab \u00b7 ${Core.entryWeight(s, 1)} attendance per session" else "Lecture", Tone.ACC, if (s.kind == SubjectKind.LAB) KIcons.Flask else KIcons.Book)
         val sub = listOf(s.code, s.teacher).filter { it.isNotEmpty() }.joinToString(" · ")
         if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodyMedium, color = c.ink2)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -260,6 +271,8 @@ private fun SubjectEditSheet(vm: KecViewModel, id: String?, dismiss: () -> Unit)
     var target by remember { mutableStateOf(old?.target ?: db.settings.target) }
     var baseTot by remember { mutableStateOf(old?.baseTot ?: 0) }
     var baseAtt by remember { mutableStateOf(old?.baseAtt ?: 0) }
+    var kind by remember { mutableStateOf(old?.kind ?: SubjectKind.LECTURE) }
+    var labW by remember { mutableStateOf(old?.labW ?: 1) }
     KSheet(if (old == null) "New subject" else "Edit subject", dismiss, footer = { close ->
         if (old != null) KButton("Delete", {
             vm.ask(ConfirmRequest("Delete ${old.name}?", "Its timetable slots and all its attendance marks will be removed too.", "Delete", true) {
@@ -268,7 +281,7 @@ private fun SubjectEditSheet(vm: KecViewModel, id: String?, dismiss: () -> Unit)
         }, Modifier.weight(1f), BtnKind.DANGER_OUTLINE)
         KButton("Save", {
             if (name.isBlank()) vm.toast("Enter a subject name") else {
-                val draft = Subject(old?.id ?: "", name, code, teacher, color, if (ownTarget) target else null, baseAtt.coerceAtMost(baseTot), baseTot)
+                val draft = Subject(old?.id ?: "", name, code, teacher, color, if (ownTarget) target else null, baseAtt.coerceAtMost(baseTot), baseTot, kind, labW)
                 if (old == null) {
                     val (next, added) = Core.addSubject(vm.db, draft)
                     if (added == null) vm.toast("Couldn't add the subject (limit reached or name missing)") else { vm.commit(next); vm.toast("Subject added"); close() }
@@ -277,6 +290,15 @@ private fun SubjectEditSheet(vm: KecViewModel, id: String?, dismiss: () -> Unit)
         }, Modifier.weight(1f), BtnKind.PRIMARY)
     }) {
         KTextField(name, { name = it.take(50) }, "Subject name", placeholder = "e.g. Power Systems")
+        Text("TYPE", style = MaterialTheme.typography.labelSmall, color = KecTheme.c.ink2)
+        SegmentedControl(
+            listOf("Lecture", "Lab"), if (kind == SubjectKind.LAB) 1 else 0, { kind = if (it == 1) SubjectKind.LAB else SubjectKind.LECTURE },
+            icons = listOf(KIcons.Book, KIcons.Flask),
+        )
+        if (kind == SubjectKind.LAB) {
+            Banner("Lab session", "One lab runs ${vm.db.settings.labLen / 60.0}".removeSuffix(".0") + " hours (change it in Timetable).", KIcons.Flask, Tone.ACC)
+            RowField("Attendance per lab", "How many classes one lab session counts as") { Stepper(labW, 1, 6, { labW = it }) }
+        } else Text("A lecture is ${vm.db.settings.periodLen} min. Two back-to-back lectures (${vm.db.settings.periodLen * 2} min) give 2 attendance.", style = MaterialTheme.typography.bodySmall, color = KecTheme.c.ink3)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             KTextField(code, { code = it.take(14) }, "Code", Modifier.weight(1f), placeholder = "EE301")
             KTextField(teacher, { teacher = it.take(40) }, "Teacher", Modifier.weight(1f))
@@ -297,12 +319,24 @@ private fun SubjectEditSheet(vm: KecViewModel, id: String?, dismiss: () -> Unit)
 private fun EntryEditSheet(vm: KecViewModel, day: Int, id: String?, dismiss: () -> Unit) {
     val db = vm.db
     val old = id?.let { i -> db.timetable[day].orEmpty().firstOrNull { it.id == i } }
-    val sug = remember { Core.suggestSlot(db, day) }
-    var sid by remember { mutableStateOf(old?.sid ?: db.subjects.firstOrNull()?.id) }
+    val first = db.subjects.firstOrNull()
+    var sid by remember { mutableStateOf(old?.sid ?: first?.id) }
+    val subj = sid?.let { db.subject(it) }
+    val isLab = subj?.kind == SubjectKind.LAB
+    var count by remember { mutableStateOf(if (old != null && old.w in 1..6) old.w else 1) }
+    val sug = remember { Core.suggestSlot(db, day, Core.entryLength(db, first, 1)) }
     var start by remember { mutableStateOf(old?.start ?: sug.first) }
     var end by remember { mutableStateOf(old?.end ?: sug.second) }
+    var touchedStart by remember { mutableStateOf(old != null) }
+    var touchedEnd by remember { mutableStateOf(old != null) }
     var room by remember { mutableStateOf(old?.room ?: "") }
-    var w by remember { mutableStateOf(old?.w ?: 1) }
+    val w = Core.entryWeight(subj, count)
+    val h24 = db.settings.h24
+    fun refit(sj: Subject?, n: Int) {
+        val len = Core.entryLength(db, sj, n)
+        if (!touchedStart) { val p = Core.suggestSlot(db, day, len); start = p.first; end = p.second }
+        else if (!touchedEnd) end = minOf(start + len, 1439)
+    }
     val v = Core.validateEntry(db, day, start, end, old?.id)
     KSheet((if (old == null) "Add class \u2014 " else "Edit class \u2014 ") + Core.DAY_NAMES[day], dismiss, footer = { close ->
         if (old != null) KButton("Delete", {
@@ -317,13 +351,22 @@ private fun EntryEditSheet(vm: KecViewModel, day: Int, id: String?, dismiss: () 
         }, Modifier.weight(1f), BtnKind.PRIMARY, enabled = sid != null && v.ok)
     }) {
         Text("SUBJECT", style = MaterialTheme.typography.labelSmall, color = KecTheme.c.ink2)
-        SubjectPicker(db.subjects, sid) { sid = it }
+        SubjectPicker(db.subjects, sid) { picked -> sid = picked; refit(db.subject(picked), count) }
+        if (isLab) {
+            Banner("Lab \u00b7 ${db.settings.labLen / 60} h", "One lab session = $w attendance. The end time is set for you.", KIcons.Flask, Tone.ACC)
+        } else {
+            RowField("Lectures back to back", "${Core.entryLength(db, subj, count)} min \u00b7 gives $w attendance") {
+                Stepper(count, 1, 4, { n -> count = n; refit(subj, n) })
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            TimeField("Starts", start, db.settings.h24, { start = it; if (end <= it) end = minOf(it + db.settings.periodLen, 1439) }, Modifier.weight(1f))
-            TimeField("Ends", end, db.settings.h24, { end = it }, Modifier.weight(1f))
+            TimeField("Starts", start, h24, { t ->
+                start = t; touchedStart = true
+                if (!touchedEnd || end <= t) { touchedEnd = false; end = minOf(t + Core.entryLength(db, subj, count), 1439) }
+            }, Modifier.weight(1f))
+            TimeField("Ends", end, h24, { end = it; touchedEnd = true }, Modifier.weight(1f))
         }
         KTextField(room, { room = it.take(20) }, "Room (optional)")
-        RowField("Classes it counts as", "Lab or double period = 2") { Stepper(w, 1, 6, { w = it }) }
         if (v.error != null) Banner(v.error, null, KIcons.Alert, Tone.BAD)
         else if (v.warnings.isNotEmpty()) Banner("Heads up", v.warnings.joinToString("\n"), KIcons.Alert, Tone.WARN)
     }
@@ -392,7 +435,7 @@ private fun PasteSheet(vm: KecViewModel, dismiss: () -> Unit) {
 }
 
 @Composable
-private fun AboutSheet(dismiss: () -> Unit) {
+private fun AboutSheet(vm: KecViewModel, dismiss: () -> Unit) {
     val c = KecTheme.c
     KSheet(null, dismiss) { close ->
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -401,24 +444,26 @@ private fun AboutSheet(dismiss: () -> Unit) {
             }
             Spacer(Modifier.height(10.dp))
             Text("KEC", style = MaterialTheme.typography.headlineLarge, color = c.ink)
-            Text("Version 2.0 \u00b7 Katihar Engineering College", style = MaterialTheme.typography.bodySmall, color = c.ink3)
+            Text("Version ${BuildConfig.VERSION_NAME} \u00b7 Katihar Engineering College", style = MaterialTheme.typography.bodySmall, color = c.ink3)
         }
         Text(
-            "KEC is a personal attendance tracker for students of Katihar Engineering College, Katihar. Mark each day's classes from your timetable and instantly see how many you can safely skip, or how many you need to attend to recover.",
+            "KEC is a personal attendance tracker for students of Katihar Engineering College, Katihar. Mark each day's classes from your timetable and instantly see how many you can safely skip, or how many you need to attend to recover \u2014 and keep a separate record of your biometric attendance.",
             style = MaterialTheme.typography.bodyMedium, color = c.ink2, textAlign = TextAlign.Center,
         )
         KCard(Modifier.fillMaxWidth(), inset = true) {
             listOf(
-                "No login and no internet permission \u2014 your data never leaves the phone",
-                "Swipe a class to mark Present or Absent",
+                "No login. Your data stays on the phone; the internet is used only when you check for an update",
+                "Class attendance and college biometric attendance, tracked separately",
+                "Lectures (50 min, double = 2 attendance) and 3-hour labs",
                 "Safe-skip and recovery calculator with semester projection",
+                "Monthly reports and a monthly backup reminder",
                 "Duty leave, substitute classes, extra classes and holidays",
                 "Sundays are always weekly holidays",
-                "Reminders and a home-screen widget",
                 "Full backup, compatible with the KEC website",
-            ).forEach { Text("•  $it", style = MaterialTheme.typography.bodySmall, color = c.ink2, modifier = Modifier.padding(vertical = 2.dp)) }
+            ).forEach { Text("\u2022  $it", style = MaterialTheme.typography.bodySmall, color = c.ink2, modifier = Modifier.padding(vertical = 2.dp)) }
         }
-        Text("Made by Himanshu Kumar Sah (EEE, KEC) \u00b7 github.com/iamhk10/KEC", style = MaterialTheme.typography.bodySmall, color = c.ink3, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        UpdateItem(vm)
+        Text("Made by \u03A3T\u03A3\u042F\u041FITY", style = MaterialTheme.typography.titleSmall, color = c.acc, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         KButton("Done", close, Modifier.fillMaxWidth(), BtnKind.TONAL)
     }
 }

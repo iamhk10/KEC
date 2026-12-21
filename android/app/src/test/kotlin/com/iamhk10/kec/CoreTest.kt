@@ -260,10 +260,33 @@ class CoreTest {
         assertEquals(600 to 650, Core.suggestSlot(db, 1))
         val (d, m) = Core.addSubject(db, Subject("", "M"))
         db = Core.addEntry(d, 1, m!!.id, 12 * 60 + 30, 13 * 60, "", 1)
-        assertEquals(13 * 60 + 45 to 13 * 60 + 45 + 50, Core.suggestSlot(db, 1))
+        assertEquals(14 * 60 to 14 * 60 + 50, Core.suggestSlot(db, 1)) // 13:00-13:50 would cross lunch -> after lunch
         db = Core.clearDay(db, 1)
         db = Core.addEntry(db, 1, m.id, 12 * 60, 12 * 60 + 30, "", 1)
-        assertEquals(12 * 60 + 30 to 13 * 60, Core.suggestSlot(db, 1)) // trimmed at lunch
+        assertEquals(12 * 60 + 30 to 13 * 60 + 20, Core.suggestSlot(db, 1)) // ends exactly at lunch
+        // a 3-hour lab never straddles lunch
+        assertEquals(600 to 780, Core.suggestSlot(Db(), 2, 180))
+        db = Core.clearDay(db, 1)
+        db = Core.addEntry(db, 1, m.id, 10 * 60, 11 * 60, "", 1)
+        assertEquals(14 * 60 to 17 * 60, Core.suggestSlot(db, 1, 180))
+    }
+
+    @Test fun defaultLunchIsTwentyPastOneToTwo() {
+        val l = Db().settings.lunch
+        assertEquals(13 * 60 + 20, l.start); assertEquals(14 * 60, l.end); assertEquals(40, l.end - l.start)
+    }
+
+    @Test fun lectureAndLabLengths() {
+        val (d, lec) = Core.addSubject(Db(), Subject("", "Maths"))
+        val (db, lab) = Core.addSubject(d, Subject("", "Phy Lab", kind = SubjectKind.LAB, labW = 1))
+        assertEquals(50, Core.entryLength(db, lec, 1))
+        assertEquals(100, Core.entryLength(db, lec, 2))        // two lectures = 100 min
+        assertEquals(2, Core.entryWeight(lec, 2))              // ...and 2 attendance
+        assertEquals(180, Core.entryLength(db, lab, 1))        // a lab is 3 hours
+        assertEquals(1, Core.entryWeight(lab, 1))
+        val db3 = Core.updateSubject(db, lab!!.copy(labW = 3))
+        assertEquals(3, Core.entryWeight(db3.subject(lab.id), 1))
+        assertEquals(SubjectKind.LAB, db3.subject(lab.id)!!.kind)
     }
 
     @Test fun validateEntry() {
@@ -372,5 +395,63 @@ class CoreTest {
         val s = Core.summary(db)
         assertTrue(s.overall.tot > 40)
         assertTrue(s.overall.pct!! > 50 && s.overall.pct!! < 100)
+    }
+
+    // ---------------------------------------------------------------- biometric / report / semester prompt
+
+    @Test fun biometricTracking() {
+        val f = fixture()
+        val mon = LocalDate.of(2026, 12, 14); val tue = mon.plusDays(1); val sun = LocalDate.of(2026, 12, 20)
+        var db = Core.setBio(f.db, mon, Bio(true, 9 * 60 + 30, 16 * 60))
+        db = Core.setBio(db, tue, Bio(false))
+        db = Core.setBio(db, sun, Bio(true)) // ignored: Sunday
+        val st = Core.bioStat(db)
+        assertEquals(1, st.present); assertEquals(1, st.absent); assertEquals(50.0, st.pct!!, 0.001)
+        assertFalse(db.records.containsKey(sun))
+        // holidays are not counted
+        val hol = Core.setHoliday(db, tue, "Fest")
+        assertEquals(1, Core.bioStat(hol).total)
+        // survives backup round-trip and merge
+        val back = com.iamhk10.kec.core.Backup.parseImport(com.iamhk10.kec.core.Backup.export(db)).db!!
+        assertEquals(Bio(true, 9 * 60 + 30, 16 * 60), back.records[mon]!!.bio)
+        assertEquals(Bio(false), back.records[tue]!!.bio)
+        assertEquals(2, Core.bioStat(Core.merge(f.db, db)).total)
+    }
+
+    @Test fun monthReportTotals() {
+        val f = fixture()
+        val d = LocalDate.of(2026, 12, 14) // Monday
+        var db = f.db
+        val plan = Core.dayPlan(db, d)
+        db = Core.setStatus(db, d, plan.items[0], Status.P)
+        db = Core.setStatus(db, d, plan.items[1], Status.A)
+        db = Core.setBio(db, d, Bio(true))
+        db = Core.setHoliday(db, d.plusDays(1), "Fest")
+        val r = Core.monthReport(db, java.time.YearMonth.of(2026, 12))
+        assertEquals(1, r.p); assertEquals(1, r.a); assertEquals(1, r.att); assertEquals(2, r.tot)
+        assertEquals(50.0, r.pct!!, 0.001)
+        assertEquals(1, r.bio.present); assertEquals(1, r.holidays.size); assertEquals(1, r.daysMarked)
+        assertTrue(Core.reportText(db, r).contains("December 2026"))
+        assertFalse(Core.monthReport(db, java.time.YearMonth.of(2026, 11)).hasData)
+        assertEquals(listOf(java.time.YearMonth.of(2026, 12)), Core.reportMonths(db, LocalDate.of(2026, 12, 20)))
+    }
+
+    @Test fun semesterPromptOnlyBeforeFirstMark() {
+        val f = fixture()
+        val fresh = Db(settings = f.db.settings, subjects = f.db.subjects, timetable = f.db.timetable)
+        assertTrue(Core.needsSemesterPrompt(fresh))
+        assertFalse(Core.needsSemesterPrompt(fresh.copy(settings = fresh.settings.copy(semPrompted = true))))
+        assertFalse(Core.needsSemesterPrompt(fresh.copy(settings = fresh.settings.copy(semStart = LocalDate.of(2026, 8, 1)))))
+        val d = LocalDate.of(2026, 12, 14)
+        assertFalse(Core.needsSemesterPrompt(Core.setBio(fresh, d, Bio(true))))
+    }
+
+    @Test fun newSettingsRoundTrip() {
+        val f = fixture()
+        val s = f.db.settings.copy(nick = "Him", roll = "21", reg = "R-1", branch = "EEE", college = "KEC", bioTarget = 80, semPrompted = true, labLen = 170, lastMonthPrompt = "2026-12")
+        val db = Core.updateSubject(f.db.copy(settings = s), f.m.copy(kind = SubjectKind.LAB, labW = 2))
+        val back = com.iamhk10.kec.core.Backup.parseImport(com.iamhk10.kec.core.Backup.export(db)).db!!
+        assertEquals(s, back.settings.copy(created = s.created, lastBackup = s.lastBackup))
+        assertEquals(SubjectKind.LAB, back.subject(f.m.id)!!.kind); assertEquals(2, back.subject(f.m.id)!!.labW)
     }
 }
