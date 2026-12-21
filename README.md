@@ -11,13 +11,18 @@
 - **Reminders** (daily "mark attendance" + "class starts in N min") — local notifications, no server
 - **Home-screen widget** — overall %, safe bunk, today's classes (follows Light / AMOLED)
 - Backup: export / import file (system file picker), share, copy / paste, CSV. **Compatible with the website's backup JSON**
-- Light + AMOLED, 5 accents, serif only, no login, no internet permission
+- **Biometric attendance tracker** (Punched / Missed, optional in/out time) with its own target, monthly breakdown and punch history
+- **Lecture / Lab subjects**: a lecture is 50 min, two back-to-back = 100 min = 2 attendance; a lab is 3 h; lunch 1:20 – 2:00 PM
+- **Profile**: name, nickname, roll no., registration no., branch, college and a profile photo (photo stays on the phone, not in backups)
+- Asks **when the semester started** before your first mark
+- **Monthly report** (share as text or save as PDF) and a **monthly backup pop-up** when a new month begins
+- Light + AMOLED, 5 accents, serif only, no login; the internet is used only for the optional **Check for updates** button
 
 ### Get the APK
 
 Every push to `main` builds the app on GitHub Actions and publishes it to the **`latest`** release (`KEC.apk`).
 Download it on your phone and install (allow "install unknown apps" for your browser once).
-The APK is signed with a debug key, so to update later install the newer APK over it (same key) — or export a backup first if you ever uninstall.
+Builds are currently signed with a debug key that can change between builds, so if Android refuses to install over an older build, export a backup first, uninstall, then install the new APK and import the backup.
 
 ### Build yourself
 
