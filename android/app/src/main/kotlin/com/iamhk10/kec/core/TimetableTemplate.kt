@@ -3,7 +3,7 @@ package com.iamhk10.kec.core
 import org.json.JSONObject
 
 /**
- * Ready-made timetables shipped inside the app (assets/timetables/*.json). A student picks a branch and the
+ * Ready-made timetables shipped inside the app (the .json files in assets/timetables). A student picks a branch and the
  * subjects + weekly timetable are filled in; everything stays editable afterwards.
  * The file format is documented in assets/timetables/README.md.
  */
