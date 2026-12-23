@@ -8,7 +8,7 @@ KEC ("the app") is an attendance and grades tracker made by **ΣTΣЯПITY**.
 KEC does not collect, store on a server, share or sell any personal data. Everything you enter stays on your own phone.
 
 ## Data you enter
-Subjects, timetable, attendance marks, biometric attendance notes, grades (SGPA/CGPA), your profile (name, nickname, roll number, registration number, branch, college) and your profile photo are saved **only on your device**, in the app's private storage. We never receive them.
+Subjects, timetable, attendance marks, biometric attendance notes, grades (SGPA/CGPA), hostel mess days, fee records (amount, optional UTR number and date) and the mess menu you type, your profile (name, nickname, roll number, registration number, branch, college) and your profile photo are saved **only on your device**, in the app's private storage. We never receive them.
 
 ## Accounts
 There is no login and no account.

@@ -18,6 +18,7 @@ KEC is a private attendance and grades tracker for engineering, polytechnic, ITI
 • Lectures (50 min, double lecture = 2 attendance) and 3-hour labs
 • Separate biometric attendance tracker for your college punch record
 • SGPA and CGPA calculator with common grade scales and a target planner
+• Hostel mess tracker: note mess days, holidays and leave, save mess and maintenance fee payments (UTR and date optional), see when the next payment is due and keep the weekly menu
 • Monthly report (share or save as PDF) and a monthly backup reminder
 • Sundays are always weekly holidays; add your own holidays, substitute and extra classes
 • Light and AMOLED themes, serif typography, smooth animations
@@ -26,5 +27,5 @@ KEC is a private attendance and grades tracker for engineering, polytechnic, ITI
 ## Privacy
 KEC has no account system and collects nothing. Your data never leaves the device. The only network use is the optional "Check for updates" button, which asks GitHub for the latest version number.
 
-## What's new (2.3)
-New icon, ready-made timetables by branch (Engineering, Polytechnic, ITI, IIT), SGPA/CGPA calculator, redesigned settings.
+## What's new (2.4)
+Hostel Mess tab: mess days, fee payments with optional UTR, next-payment date and weekly menu. Earlier: new icon, ready-made timetables by branch, SGPA/CGPA calculator.
