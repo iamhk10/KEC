@@ -21,7 +21,7 @@ class MessTest {
         assertEquals(120, s.remaining)
         assertEquals(start.plusDays(179), s.coveredUntil)
         assertEquals(start.plusDays(180), s.dueOn)
-        assertEquals(120, s.daysToDue)
+        assertEquals(121, s.daysToDue)
         assertEquals(Mess.State.OK, s.state)
     }
 
@@ -53,12 +53,12 @@ class MessTest {
 
     @Test fun overdueAndSoonStates() {
         val db = Db(fees = listOf(fee(30)))
-        val soon = Mess.summary(db, start.plusDays(24))!! // 25 used, due in 5 days
+        val soon = Mess.summary(db, start.plusDays(24))!! // 25 used, covered till day 29, due on day 30
         assertEquals(Mess.State.SOON, soon.state)
-        assertEquals(5, soon.daysToDue)
+        assertEquals(6, soon.daysToDue)
         val due = Mess.summary(db, start.plusDays(35))!!
         assertEquals(Mess.State.DUE, due.state)
-        assertEquals(-6, due.daysToDue)
+        assertEquals(-5, due.daysToDue)
         assertTrue(due.remaining < 0)
     }
 
