@@ -57,6 +57,18 @@ data class Settings(
     val pctFactor: Double = 9.5,
     /** Id of the ready-made timetable that was loaded (informational). */
     val templateId: String = "",
+    /** Hostel student: shows the Mess tab (meals, leave, fees). */
+    val hostel: Boolean = false,
+    /** Days with no mess mark count as "ate" (so only exceptions need to be noted). */
+    val messAssumeAte: Boolean = true,
+    /** Whether official holidays / medical leave / personal leave use up paid mess days. All off = they extend the cover. */
+    val messCountHoliday: Boolean = false,
+    val messCountMedical: Boolean = false,
+    val messCountPersonal: Boolean = false,
+    /** Default number of days one mess payment covers. */
+    val messPayDays: Int = 180,
+    /** Warn this many days before the next mess payment is due. */
+    val messRemind: Int = 7,
     val bioTarget: Int = 75,
     /** The \"when did the semester start?\" question has been asked (or answered). */
     val semPrompted: Boolean = false,
@@ -125,6 +137,10 @@ data class Db(
     val timetable: Map<Int, List<Entry>> = (0..6).associateWith { emptyList() },
     val records: Map<LocalDate, DayRecord> = emptyMap(),
     val gpa: List<GpaSem> = emptyList(),
+    val fees: List<FeePayment> = emptyList(),
+    val messDays: Map<LocalDate, MessStatus> = emptyMap(),
+    /** Weekly mess menu: weekday 0 (Sunday) .. 6 (Saturday). */
+    val menu: Map<Int, MessMenuDay> = emptyMap(),
 ) {
     fun subject(id: String?): Subject? = subjects.firstOrNull { it.id == id }
 }
@@ -251,3 +267,31 @@ data class GpaSem(
     val quickSgpa: Double? = null,
     val quickCredits: Double? = null,
 )
+
+
+// ---------------------------------------------------------------- hostel: mess & fees
+
+enum class FeeKind(val label: String) { MESS("Mess fee"), MAINTENANCE("Maintenance fee"), OTHER("Other fee") }
+
+/**
+ * A fee the student paid. Amount, UTR and date are all optional. For a mess fee, [from] is the first day it covers
+ * and [days] how many mess days it pays for (usually 180).
+ */
+data class FeePayment(
+    val id: String,
+    val kind: FeeKind = FeeKind.MESS,
+    val amount: Double? = null,
+    val utr: String = "",
+    val paidOn: LocalDate? = null,
+    val from: LocalDate? = null,
+    val days: Int = 180,
+    val note: String = "",
+)
+
+/** What the student noted for one day in the mess. */
+enum class MessStatus(val label: String) { ATE("Ate in mess"), HOLIDAY("Official holiday"), MEDICAL("Medical leave"), PERSONAL("Personal leave") }
+
+/** What is served on one weekday. */
+data class MessMenuDay(val breakfast: String = "", val lunch: String = "", val snacks: String = "", val dinner: String = "") {
+    val isEmpty: Boolean get() = breakfast.isEmpty() && lunch.isEmpty() && snacks.isEmpty() && dinner.isEmpty()
+}

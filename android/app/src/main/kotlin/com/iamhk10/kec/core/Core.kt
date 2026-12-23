@@ -604,7 +604,11 @@ object Core {
             if (next.isEmpty) recs.remove(date) else recs[date] = next
         }
         val gpa = base.gpa + inc.gpa.filter { g -> base.gpa.none { it.id == g.id } }
-        return base.copy(subjects = subs, timetable = tt, records = recs, gpa = gpa)
+        val fees = base.fees + inc.fees.filter { f -> base.fees.none { it.id == f.id } }
+        return base.copy(
+            subjects = subs, timetable = tt, records = recs, gpa = gpa, fees = fees,
+            messDays = base.messDays + inc.messDays, menu = inc.menu + base.menu,
+        )
     }
 
     private fun csvCell(v: String): String = if (v.any { it == '"' || it == ',' || it == '\n' }) "\"" + v.replace("\"", "\"\"") + "\"" else v

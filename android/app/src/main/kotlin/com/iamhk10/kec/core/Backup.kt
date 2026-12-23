@@ -108,6 +108,13 @@ object Backup {
             gradeScale = str(s.opt("gradeScale"), 10).takeIf { id -> Gpa.SCALES.any { it.id == id } } ?: "o10",
             pctFactor = num(s, "pctFactor")?.takeIf { it in 5.0..12.0 } ?: 9.5,
             templateId = str(s.opt("templateId"), 60),
+            hostel = boolOr(s, "hostel", false),
+            messAssumeAte = boolOr(s, "messAssumeAte", true),
+            messCountHoliday = boolOr(s, "messCountHoliday", false),
+            messCountMedical = boolOr(s, "messCountMedical", false),
+            messCountPersonal = boolOr(s, "messCountPersonal", false),
+            messPayDays = num(s, "messPayDays")?.let { round(it) }?.coerceIn(1, 400) ?: 180,
+            messRemind = num(s, "messRemind")?.let { round(it) }?.coerceIn(0, 60) ?: 7,
             bioTarget = num(s, "bioTarget")?.let { round(it) }?.coerceIn(1, 100) ?: 75,
             semPrompted = boolOr(s, "semPrompted", false),
             lastMonthPrompt = str(s.opt("lastMonthPrompt"), 7),
@@ -220,7 +227,7 @@ object Backup {
                 if (!rec.isEmpty) recs[date] = rec
             }
         }
-        return Db(st, subjects, tt, recs, parseGpa(raw.optJSONArray("gpa")))
+        return Db(st, subjects, tt, recs, parseGpa(raw.optJSONArray("gpa")), parseFees(raw.optJSONArray("fees")), parseMessDays(raw.optJSONObject("messDays")), parseMenu(raw.optJSONObject("menu")))
     }
 
     private fun parseGpa(arr: JSONArray?): List<GpaSem> {
@@ -251,6 +258,77 @@ object Backup {
             )
         }
         return out
+    }
+
+    /** UTR / reference numbers: letters and digits only, 6-30 characters; anything else is dropped. */
+    fun cleanUtr(raw: String): String = raw.filter { it.isLetterOrDigit() }.uppercase().take(30)
+
+    private fun parseFees(arr: JSONArray?): List<FeePayment> {
+        if (arr == null) return emptyList()
+        val out = ArrayList<FeePayment>()
+        val ids = HashSet<String>()
+        for (i in 0 until minOf(arr.length(), 200)) {
+            val o = arr.optJSONObject(i) ?: continue
+            var id = str(o.opt("id"), 40).ifEmpty { Core.uid() }
+            if (!ids.add(id)) { id = Core.uid(); ids.add(id) }
+            val kind = FeeKind.entries.firstOrNull { it.name.equals(str(o.opt("kind"), 12), true) } ?: FeeKind.MESS
+            out.add(
+                FeePayment(
+                    id, kind, num(o, "amount")?.takeIf { it >= 0 }?.coerceAtMost(10_000_000.0), cleanUtr(str(o.opt("utr"), 40)),
+                    parseDate(o.opt("paidOn")), parseDate(o.opt("from")), num(o, "days")?.let { round(it) }?.coerceIn(1, 400) ?: 180,
+                    str(o.opt("note"), 80),
+                ),
+            )
+        }
+        return out
+    }
+
+    private fun feesJson(list: List<FeePayment>): JSONArray {
+        val arr = JSONArray()
+        for (f in list) {
+            val o = JSONObject().put("id", f.id).put("kind", f.kind.name.lowercase()).put("utr", f.utr).put("days", f.days).put("note", f.note)
+            f.amount?.let { o.put("amount", it) }
+            f.paidOn?.let { o.put("paidOn", it.toString()) }
+            f.from?.let { o.put("from", it.toString()) }
+            arr.put(o)
+        }
+        return arr
+    }
+
+    private fun parseMessDays(o: JSONObject?): Map<LocalDate, MessStatus> {
+        if (o == null) return emptyMap()
+        val out = LinkedHashMap<LocalDate, MessStatus>()
+        for (k in o.keys()) {
+            val d = parseDate(k) ?: continue
+            val st = MessStatus.entries.firstOrNull { it.name.equals(str(o.opt(k), 12), true) } ?: continue
+            out[d] = st
+            if (out.size >= 4000) break
+        }
+        return out
+    }
+
+    private fun messDaysJson(m: Map<LocalDate, MessStatus>): JSONObject {
+        val o = JSONObject()
+        for ((d, s) in m.toSortedMap()) o.put(d.toString(), s.name.lowercase())
+        return o
+    }
+
+    private fun parseMenu(o: JSONObject?): Map<Int, MessMenuDay> {
+        if (o == null) return emptyMap()
+        val out = LinkedHashMap<Int, MessMenuDay>()
+        for (k in o.keys()) {
+            val d = k.toIntOrNull()?.takeIf { it in 0..6 } ?: continue
+            val m = o.optJSONObject(k) ?: continue
+            val day = MessMenuDay(str(m.opt("b"), 120), str(m.opt("l"), 120), str(m.opt("s"), 120), str(m.opt("d"), 120))
+            if (!day.isEmpty) out[d] = day
+        }
+        return out
+    }
+
+    private fun menuJson(m: Map<Int, MessMenuDay>): JSONObject {
+        val o = JSONObject()
+        for ((d, x) in m.toSortedMap()) if (!x.isEmpty) o.put(d.toString(), JSONObject().put("b", x.breakfast).put("l", x.lunch).put("s", x.snacks).put("d", x.dinner))
+        return o
     }
 
     private fun gpaJson(list: List<GpaSem>): JSONArray {
@@ -296,6 +374,13 @@ object Backup {
             .put("gradeScale", s.gradeScale)
             .put("pctFactor", s.pctFactor)
             .put("templateId", s.templateId)
+            .put("hostel", s.hostel)
+            .put("messAssumeAte", s.messAssumeAte)
+            .put("messCountHoliday", s.messCountHoliday)
+            .put("messCountMedical", s.messCountMedical)
+            .put("messCountPersonal", s.messCountPersonal)
+            .put("messPayDays", s.messPayDays)
+            .put("messRemind", s.messRemind)
             .put("bioTarget", s.bioTarget)
             .put("semPrompted", s.semPrompted)
             .put("lastMonthPrompt", s.lastMonthPrompt)
@@ -352,7 +437,7 @@ object Backup {
         }
 
         return JSONObject().put("app", APP).put("v", VERSION).put("settings", settings)
-            .put("subjects", subjects).put("timetable", tt).put("records", records).put("gpa", gpaJson(db.gpa))
+            .put("subjects", subjects).put("timetable", tt).put("records", records).put("gpa", gpaJson(db.gpa)).put("fees", feesJson(db.fees)).put("messDays", messDaysJson(db.messDays)).put("menu", menuJson(db.menu))
     }
 
     /** Compact JSON used for the app's own storage. */
