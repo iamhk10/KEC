@@ -81,4 +81,11 @@ object KIcons {
     val Refresh = build("refresh", "M20 11.5a8 8 0 1 0-1.4 5.5M20 4.5v6h-6")
     val Report = build("report", "M6.5 3h8l4 4v14h-12z", "M14.5 3v4h4", "M9 13h6.5M9 17h6.5M9 9.5h2.5")
     val Grad = build("grad", "M2.5 9.5L12 5l9.5 4.5L12 14 2.5 9.5z", "M6.5 12v4.5c0 1 2.5 2.5 5.5 2.5s5.5-1.5 5.5-2.5V12", "M21.5 9.5V15")
+    val Mess = build("mess", "M3.5 12.5h17c0 4.4-3.8 7.5-8.5 7.5s-8.5-3.1-8.5-7.5z", "M8 21h8", "M8.5 4.2c-1 1.2 1 2.3 0 3.6M12 3c-1 1.4 1 2.6 0 4.2M15.5 4.2c-1 1.2 1 2.3 0 3.6")
+    val Rupee = build("rupee", "M7 5h10M7 9.5h10M8 5c4.5 0 5.5 2.2 5.5 4.5S12 14 8 14l7.5 6")
+    val Receipt = build("receipt", "M6 3.5h12v17l-3-2-3 2-3-2-3 2z", "M9 8.5h6M9 12.5h4")
+    val Medical = build("medical", rr(3.5f, 3.5f, 17f, 17f, 4f), "M12 8v8M8 12h8")
+    val Hostel = build("hostel", "M3.5 11L12 4l8.5 7M5.5 9.5V20h13V9.5M10 20v-5h4v5")
+    val Cup = build("cup", "M5 8h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z", "M16 9.5h1.5a2.5 2.5 0 0 1 0 5H15.5", "M8 3.5c-.8 1 .8 1.6 0 2.6M11.5 3.5c-.8 1 .8 1.6 0 2.6")
+    val Cookie = build("cookie", circ(12f, 12f, 8.5f), "M9 9.5h.01M14.5 10.5h.01M10.5 14.5h.01M15 15h.01")
 }

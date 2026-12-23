@@ -90,6 +90,7 @@ fun MoreScreen(vm: KecViewModel, today: LocalDate) {
             MenuItem(KIcons.Table, "Ready-made timetables", "Pick your branch and fill the timetable in one tap", { vm.sheet = Sheet.Setup }, trailing = KIcons.Right)
             Spacer(Modifier.height(6.dp))
             KTextField(s.college, { v -> vm.setSettings { it.copy(college = v.take(80)) } }, "College / institute")
+            SwitchRow("I stay in a hostel", "Adds a Mess tab: mess days, fees with UTR, next payment and the weekly menu", s.hostel) { v -> vm.setSettings { it.copy(hostel = v) } }
             Spacer(Modifier.height(8.dp))
         } }
 

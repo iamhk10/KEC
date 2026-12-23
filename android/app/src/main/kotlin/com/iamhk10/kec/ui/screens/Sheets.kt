@@ -76,6 +76,10 @@ fun SheetHost(vm: KecViewModel, today: LocalDate) {
         is Sheet.Report -> ReportSheet(vm, sh.month, dismiss)
         is Sheet.MonthPrompt -> MonthPromptSheet(vm, sh.month, dismiss)
         Sheet.Paste -> PasteSheet(vm, dismiss)
+        is Sheet.Fee -> FeeSheet(vm, sh, today, dismiss)
+        is Sheet.MessDay -> MessDaySheet(vm, sh.date, today, dismiss)
+        Sheet.MessRange -> MessRangeSheet(vm, today, dismiss)
+        Sheet.MessMenu -> MessMenuSheet(vm, today, dismiss)
     }
     ConfirmHost(vm)
 }

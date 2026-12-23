@@ -33,6 +33,7 @@ enum class Tab(val label: String, val title: String, val dock: String = label) {
     STATS("Stats", "Subjects"),
     CALC("Calc", "Bunk & recovery"),
     GPA("GPA", "Grades"),
+    MESS("Mess", "Hostel & fees"),
     MORE("More", "More"),
 }
 
@@ -57,6 +58,10 @@ sealed interface Sheet {
     data class Report(val month: YearMonth) : Sheet
     data class MonthPrompt(val month: YearMonth) : Sheet
     data object Paste : Sheet
+    data class Fee(val id: String?, val kind: FeeKind = FeeKind.MESS) : Sheet
+    data class MessDay(val date: LocalDate) : Sheet
+    data object MessRange : Sheet
+    data object MessMenu : Sheet
 }
 
 data class ConfirmRequest(
@@ -85,6 +90,7 @@ class KecViewModel(private val app: Application) : AndroidViewModel(app) {
     var manualTot by mutableStateOf("")
     var manualTarget by mutableStateOf(75)
     var plannerDate by mutableStateOf(LocalDate.now().plusDays(1))
+    var messMonth by mutableStateOf(LocalDate.now().withDayOfMonth(1))
     var sheet by mutableStateOf<Sheet?>(null)
     var confirm by mutableStateOf<ConfirmRequest?>(null)
     var nudgeDismissed by mutableStateOf(false)

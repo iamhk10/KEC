@@ -356,6 +356,8 @@ private fun DayPage(vm: KecViewModel, date: LocalDate, today: LocalDate) {
 
         if (plan.working && plan.holiday.isEmpty()) item(key = "bio") { BioCard(vm, date, isFuture) }
 
+        if (vm.db.settings.hostel) item(key = "mess") { MessTodayCard(vm, date) }
+
         item(key = "insights") { InsightsRow(vm, date, today) }
 
         if (plan.items.isNotEmpty()) {

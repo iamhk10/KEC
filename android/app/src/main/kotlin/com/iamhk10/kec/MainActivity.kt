@@ -50,6 +50,7 @@ import com.iamhk10.kec.ui.components.bounceClick
 import com.iamhk10.kec.ui.components.rememberHaptic
 import com.iamhk10.kec.ui.screens.CalcScreen
 import com.iamhk10.kec.ui.screens.GpaScreen
+import com.iamhk10.kec.ui.screens.MessScreen
 import com.iamhk10.kec.ui.screens.MoreScreen
 import com.iamhk10.kec.ui.screens.SheetHost
 import com.iamhk10.kec.ui.screens.StatsScreen
@@ -95,6 +96,10 @@ private fun KecRoot(vm: KecViewModel, activity: ComponentActivity) {
         }
     }
 
+    LaunchedEffect(s.hostel, vm.tab) {
+        if (!s.hostel && vm.tab == Tab.MESS) vm.tab = Tab.TODAY
+    }
+
     LaunchedEffect(today.year, today.monthValue) {
         delay(900)
         vm.maybeMonthlyPrompt()
@@ -113,6 +118,7 @@ private fun KecRoot(vm: KecViewModel, activity: ComponentActivity) {
                         Tab.STATS -> StatsScreen(vm, today)
                         Tab.CALC -> CalcScreen(vm, today)
                         Tab.GPA -> GpaScreen(vm)
+                        Tab.MESS -> MessScreen(vm, today)
                         Tab.MORE -> MoreScreen(vm, today)
                     }
                 }
@@ -135,6 +141,7 @@ private fun iconFor(t: Tab): ImageVector = when (t) {
     Tab.STATS -> KIcons.Stats
     Tab.CALC -> KIcons.Calc
     Tab.GPA -> KIcons.Grad
+    Tab.MESS -> KIcons.Mess
     Tab.MORE -> KIcons.More
 }
 
@@ -150,18 +157,20 @@ private fun Dock(vm: KecViewModel, modifier: Modifier) {
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Tab.entries.forEach { t ->
+        val tabs = Tab.entries.filter { it != Tab.MESS || vm.db.settings.hostel }
+        val tight = tabs.size > 6
+        tabs.forEach { t ->
             val on = t == vm.tab
             val bg by animateColorAsState(if (on) c.acc else androidx.compose.ui.graphics.Color.Transparent, animSpec(220), label = "dock-bg")
             val fg by animateColorAsState(if (on) c.onAcc else c.ink2, animSpec(220), label = "dock-fg")
             Row(
                 Modifier.clip(CircleShape).background(bg)
                     .bounceClick { haptic(false); vm.tab = t }
-                    .padding(horizontal = if (on) 13.dp else 10.dp, vertical = 11.dp),
+                    .padding(horizontal = if (on) (if (tight) 10.dp else 13.dp) else (if (tight) 7.dp else 10.dp), vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (tight) 5.dp else 7.dp),
             ) {
-                Icon(iconFor(t), t.label, Modifier.size(22.dp), tint = fg)
+                Icon(iconFor(t), t.label, Modifier.size(if (tight) 21.dp else 22.dp), tint = fg)
                 if (on) Text(t.dock, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1)
             }
         }
