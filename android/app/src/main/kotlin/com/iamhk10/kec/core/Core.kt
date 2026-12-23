@@ -15,8 +15,8 @@ object Core {
     const val INF = -1
 
     val SUBJECT_COLORS = listOf(
-        "#c0392b", "#2e86c1", "#27ae60", "#d68910", "#8e44ad",
-        "#16a085", "#d35400", "#34495e", "#c2185b", "#6d4c41",
+        "#E8590C", "#7048E8", "#1C7ED6", "#0CA678", "#D6336C", "#F59F00", "#37B24D", "#AE3EC9",
+        "#E03131", "#1098AD", "#4263EB", "#C2255C", "#F76707", "#2F9E44", "#5C7CFA", "#FA5252",
     )
     val DAY_NAMES = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
     val DAY_SHORT = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
@@ -247,7 +247,26 @@ object Core {
 
     // ------------------------------------------------------------------ subjects
 
-    fun nextColor(db: Db): String = SUBJECT_COLORS[db.subjects.size % SUBJECT_COLORS.size]
+    fun nextColor(db: Db): String {
+        val used = db.subjects.map { it.color.lowercase() }.toSet()
+        return SUBJECT_COLORS.firstOrNull { it.lowercase() !in used } ?: SUBJECT_COLORS[db.subjects.size % SUBJECT_COLORS.size]
+    }
+
+    /** Gives every subject its own colour: a subject that repeats an earlier subject's colour gets the next unused one. */
+    fun uniqueColors(db: Db): Db {
+        val seen = HashSet<String>()
+        var changed = false
+        val out = ArrayList<Subject>(db.subjects.size)
+        for (s in db.subjects) {
+            var col = s.color
+            if (!seen.add(col.lowercase())) {
+                val free = SUBJECT_COLORS.firstOrNull { it.lowercase() !in seen }
+                if (free != null) { col = free; seen.add(free.lowercase()); changed = true }
+            }
+            out.add(if (col == s.color) s else s.copy(color = col))
+        }
+        return if (changed) db.copy(subjects = out) else db
+    }
 
     fun cleanSubject(s: Subject, fallbackColor: String): Subject? {
         val name = s.name.trim().take(50)

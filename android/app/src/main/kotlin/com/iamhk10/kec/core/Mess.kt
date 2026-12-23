@@ -7,6 +7,34 @@ import java.time.temporal.ChronoUnit
 object Mess {
     enum class State { NONE, OK, SOON, DUE }
 
+    const val DEFAULT_TIMES = "450-540,750-840,1020-1080,1170-1260"
+
+    /** Four (start, end) meal windows in minutes since midnight, or null when [s] is not valid. */
+    fun parseTimes(s: String): List<Pair<Int, Int>>? {
+        val parts = s.split(",")
+        if (parts.size != 4) return null
+        val out = ArrayList<Pair<Int, Int>>(4)
+        for (p in parts) {
+            val ab = p.trim().split("-")
+            if (ab.size != 2) return null
+            val a = ab[0].trim().toIntOrNull() ?: return null
+            val b = ab[1].trim().toIntOrNull() ?: return null
+            if (a !in 0..1439 || b !in 1..1440 || b <= a) return null
+            out.add(a to b)
+        }
+        return out
+    }
+
+    fun times(s: Settings): List<Pair<Int, Int>> = parseTimes(s.messTimes) ?: parseTimes(DEFAULT_TIMES)!!
+
+    fun encodeTimes(list: List<Pair<Int, Int>>): String = list.joinToString(",") { "${it.first}-${it.second}" }
+
+    /** Index (0..3) of the meal that is on now, or the next one to come; after dinner it stays on dinner. */
+    fun mealAt(times: List<Pair<Int, Int>>, minute: Int): Int {
+        for (i in times.indices) if (minute < times[i].second + 15) return i
+        return times.lastIndex
+    }
+
     data class Summary(
         val start: LocalDate,
         val paidDays: Int,

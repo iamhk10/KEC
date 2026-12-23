@@ -115,6 +115,7 @@ object Backup {
             messCountPersonal = boolOr(s, "messCountPersonal", false),
             messPayDays = num(s, "messPayDays")?.let { round(it) }?.coerceIn(1, 400) ?: 180,
             messRemind = num(s, "messRemind")?.let { round(it) }?.coerceIn(0, 60) ?: 7,
+            messTimes = str(s.opt("messTimes"), 60).takeIf { Mess.parseTimes(it) != null } ?: Mess.DEFAULT_TIMES,
             bioTarget = num(s, "bioTarget")?.let { round(it) }?.coerceIn(1, 100) ?: 75,
             semPrompted = boolOr(s, "semPrompted", false),
             lastMonthPrompt = str(s.opt("lastMonthPrompt"), 7),
@@ -381,6 +382,7 @@ object Backup {
             .put("messCountPersonal", s.messCountPersonal)
             .put("messPayDays", s.messPayDays)
             .put("messRemind", s.messRemind)
+            .put("messTimes", s.messTimes)
             .put("bioTarget", s.bioTarget)
             .put("semPrompted", s.semPrompted)
             .put("lastMonthPrompt", s.lastMonthPrompt)

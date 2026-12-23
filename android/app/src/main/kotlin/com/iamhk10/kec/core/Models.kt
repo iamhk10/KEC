@@ -69,6 +69,8 @@ data class Settings(
     val messPayDays: Int = 180,
     /** Warn this many days before the next mess payment is due. */
     val messRemind: Int = 7,
+    /** Meal windows in minutes since midnight: "start-end" for breakfast, lunch, snacks, dinner. */
+    val messTimes: String = Mess.DEFAULT_TIMES,
     val bioTarget: Int = 75,
     /** The \"when did the semester start?\" question has been asked (or answered). */
     val semPrompted: Boolean = false,

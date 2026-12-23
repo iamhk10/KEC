@@ -108,4 +108,45 @@ class MessTest {
         assertEquals("a", Mess.menuFor(db, 3).breakfast)
         assertTrue(Mess.withMenu(db, 3, MessMenuDay()).menu.isEmpty())
     }
+
+    @Test fun dishIconsFollowTheName() {
+        assertEquals(DishKind.PANEER, Dish.kindOf("Matar Paneer"))
+        assertEquals(DishKind.CHICKEN, Dish.kindOf("Chicken curry"))
+        assertEquals(DishKind.FISH, Dish.kindOf("Fish fry"))
+        assertEquals(DishKind.PURI, Dish.kindOf("Puri sabzi"))
+        assertEquals(DishKind.ROTI, Dish.kindOf("Tawa roti"))
+        assertEquals(DishKind.RICE_DAL, Dish.kindOf("Dal chawal"))
+        assertEquals(DishKind.RICE, Dish.kindOf("Jeera rice"))
+        assertEquals(DishKind.DAL, Dish.kindOf("Arhar dal"))
+        assertEquals(DishKind.BHATURE, Dish.kindOf("Chhote bhature"))
+        assertEquals(DishKind.CHOLE, Dish.kindOf("Chole"))
+        assertEquals(DishKind.EGG, Dish.kindOf("Egg bhurji"))
+        assertEquals(DishKind.SABZI, Dish.kindOf("Mix veg"))
+        assertEquals(DishKind.OTHER, Dish.kindOf("Something new"))
+        assertFalse(DishKind.CHICKEN.veg)
+        assertTrue(DishKind.PANEER.veg)
+        assertEquals(listOf("Roti", "Dal", "Aloo sabzi"), Dish.split("Roti, Dal,\nAloo sabzi"))
+    }
+
+    @Test fun mealTimesParseAndPickTheMeal() {
+        val t = Mess.parseTimes(Mess.DEFAULT_TIMES)!!
+        assertEquals(4, t.size)
+        assertNull(Mess.parseTimes("1-2,3"))
+        assertNull(Mess.parseTimes("500-400,1-2,3-4,5-6"))
+        assertEquals(0, Mess.mealAt(t, 8 * 60))
+        assertEquals(1, Mess.mealAt(t, 12 * 60 + 40))
+        assertEquals(2, Mess.mealAt(t, 17 * 60 + 10))
+        assertEquals(3, Mess.mealAt(t, 23 * 60))
+        val s = Settings(messTimes = Mess.encodeTimes(listOf(420 to 500, 700 to 800, 1000 to 1050, 1150 to 1250)))
+        assertEquals(Backup.sanitize(Backup.toJson(Db(settings = s))).settings.messTimes, s.messTimes)
+    }
+
+    @Test fun everySubjectGetsItsOwnColour() {
+        val subs = (1..6).map { Subject("s$it", "S$it", color = "#E8590C") }
+        val fixed = Core.uniqueColors(Db(subjects = subs))
+        assertEquals(6, fixed.subjects.map { it.color.lowercase() }.toSet().size)
+        assertEquals("#E8590C", fixed.subjects.first().color)
+        assertSame(fixed, Core.uniqueColors(fixed))
+        assertEquals(Core.SUBJECT_COLORS[1], Core.nextColor(Db(subjects = listOf(Subject("a", "A", color = Core.SUBJECT_COLORS[0])))))
+    }
 }
