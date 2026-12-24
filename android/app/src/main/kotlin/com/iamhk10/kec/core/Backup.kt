@@ -109,6 +109,7 @@ object Backup {
             pctFactor = num(s, "pctFactor")?.takeIf { it in 5.0..12.0 } ?: 9.5,
             templateId = str(s.opt("templateId"), 60),
             hostel = boolOr(s, "hostel", false),
+            serifDigits = boolOr(s, "serifDigits", false),
             messAssumeAte = boolOr(s, "messAssumeAte", true),
             messCountHoliday = boolOr(s, "messCountHoliday", false),
             messCountMedical = boolOr(s, "messCountMedical", false),
@@ -376,6 +377,7 @@ object Backup {
             .put("pctFactor", s.pctFactor)
             .put("templateId", s.templateId)
             .put("hostel", s.hostel)
+            .put("serifDigits", s.serifDigits)
             .put("messAssumeAte", s.messAssumeAte)
             .put("messCountHoliday", s.messCountHoliday)
             .put("messCountMedical", s.messCountMedical)

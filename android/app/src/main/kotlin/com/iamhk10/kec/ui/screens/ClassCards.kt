@@ -47,6 +47,7 @@ import com.iamhk10.kec.core.AdviceState
 import com.iamhk10.kec.core.Core
 import com.iamhk10.kec.core.DayPlan
 import com.iamhk10.kec.core.PlanItem
+import com.iamhk10.kec.core.Stat
 import com.iamhk10.kec.core.Status
 import com.iamhk10.kec.core.Subject
 import com.iamhk10.kec.core.SubjectKind
@@ -64,67 +65,6 @@ private val White = Color.White
 
 private fun Modifier.glass(alpha: Float = 0.18f, shape: androidx.compose.ui.graphics.Shape = CircleShape): Modifier =
     this.clip(shape).background(White.copy(alpha = alpha)).border(1.dp, White.copy(alpha = 0.22f), shape)
-
-// ====================================================================== daily progress
-
-/** Overall attendance as a dot-matrix number on a warm gradient card, with a tick progress bar. */
-@Composable
-fun DailyProgressCard(vm: KecViewModel, date: LocalDate, today: LocalDate, plan: DayPlan) {
-    val db = vm.db
-    val sum = remember(db) { Core.summary(db) }
-    val o = sum.overall
-    val streak = remember(db, today) { Core.streak(db, today) }
-    val a = o.advice
-    val pct = o.pct
-    val txt = if (pct == null) "--" else String.format(Locale.US, "%.1f", pct)
-    val marked = plan.items.count { it.st != null }
-    val shape = RoundedCornerShape(30.dp)
-    Column(
-        Modifier.fillMaxWidth().clip(shape)
-            .background(Brush.linearGradient(listOf(Color(0xFFEF7B3A), Color(0xFFA33E12), Color(0xFF40170A))))
-            .drawBehind {
-                for (i in 1..4) drawCircle(White.copy(alpha = 0.05f), size.width * 0.13f * i, Offset(size.width * 0.85f, size.height * 0.3f), style = Stroke(1.dp.toPx()))
-            }
-            .bounceClick { vm.tab = Tab.STATS }
-            .padding(20.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(34.dp).glass(), contentAlignment = Alignment.Center) { Icon(KIcons.Target, null, Modifier.size(18.dp), tint = White) }
-            Spacer(Modifier.width(10.dp))
-            Text("Attendance", style = MaterialTheme.typography.titleSmall, color = White)
-            Spacer(Modifier.weight(1f))
-            Text(dateMid(date), style = MaterialTheme.typography.bodySmall, color = White.copy(alpha = 0.75f))
-        }
-        Spacer(Modifier.height(18.dp))
-        Row(verticalAlignment = Alignment.Bottom) {
-            DotText(txt, White, 6.dp)
-            DotText("%", White.copy(alpha = 0.85f), 3.dp, Modifier.padding(start = 8.dp, bottom = 2.dp))
-        }
-        Spacer(Modifier.height(14.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    when (a.state) { AdviceState.NONE -> "\u2014"; AdviceState.LOW -> a.need?.toString() ?: "\u2014"; else -> a.bunk.toString() },
-                    style = MaterialTheme.typography.headlineSmall, color = White,
-                )
-                Text(if (a.state == AdviceState.LOW) "classes to recover" else "classes you can skip", style = MaterialTheme.typography.labelSmall, color = White.copy(alpha = 0.7f))
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(if (plan.items.isEmpty()) "\u2014" else "$marked/${plan.items.size}", style = MaterialTheme.typography.headlineSmall, color = White)
-                Text("marked on this day", style = MaterialTheme.typography.labelSmall, color = White.copy(alpha = 0.7f))
-            }
-        }
-        Spacer(Modifier.height(14.dp))
-        TickBar((pct ?: 0.0).toFloat() / 100f, White, marker = o.target / 100f)
-        Spacer(Modifier.height(4.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Target ${o.target}%", style = MaterialTheme.typography.labelSmall, color = White.copy(alpha = 0.7f), modifier = Modifier.weight(1f))
-            Icon(KIcons.Flame, null, Modifier.size(14.dp), tint = Color(0xFFFFC078))
-            Spacer(Modifier.width(4.dp))
-            Text(if (streak == 1) "1 day streak" else "$streak day streak", style = MaterialTheme.typography.labelSmall, color = White.copy(alpha = 0.85f))
-        }
-    }
-}
 
 // ====================================================================== class carousel
 
@@ -154,6 +94,7 @@ fun ClassCarousel(vm: KecViewModel, date: LocalDate, today: LocalDate, items: Li
         if (up < 0) up = 0
         (items.drop(up) + items.take(up)).map { keyOf(it) }
     }
+    val sum = remember(db) { Core.summary(db) }
     val byKey = items.associateBy { keyOf(it) }
     val ordered = orderKeys.mapNotNull { byKey[it] }
     if (ordered.isEmpty()) return
@@ -173,7 +114,7 @@ fun ClassCarousel(vm: KecViewModel, date: LocalDate, today: LocalDate, items: Li
             key = { ordered.getOrNull(it)?.let { i -> keyOf(i) } ?: it },
         ) { i ->
             val item = ordered.getOrNull(i)
-            if (item != null) ClassCard(vm, date, item, db.subject(item.sid), isFuture, isToday, nowMin, h24)
+            if (item != null) ClassCard(vm, date, item, db.subject(item.sid), sum.per[item.sid], isFuture, isToday, nowMin, h24)
         }
         if (ordered.size > 1) {
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
@@ -186,8 +127,11 @@ fun ClassCarousel(vm: KecViewModel, date: LocalDate, today: LocalDate, items: Li
     }
 }
 
+private fun inText(m: Int): String = if (m < 60) "$m min" else "${m / 60} h ${m % 60} min"
+
+/** One class. The big number is the attendance of THIS subject only; marking the class changes only that subject. */
 @Composable
-private fun ClassCard(vm: KecViewModel, date: LocalDate, item: PlanItem, subject: Subject?, isFuture: Boolean, isToday: Boolean, nowMin: Int, h24: Boolean) {
+private fun ClassCard(vm: KecViewModel, date: LocalDate, item: PlanItem, subject: Subject?, stat: Stat?, isFuture: Boolean, isToday: Boolean, nowMin: Int, h24: Boolean) {
     val haptic = rememberHaptic()
     val base = subject?.let { parseColor(it.color) } ?: Color(0xFF6B7280)
     val top = lerp(base, White, 0.10f)
@@ -196,29 +140,28 @@ private fun ClassCard(vm: KecViewModel, date: LocalDate, item: PlanItem, subject
     val s = item.start
     val e = item.end
     val live = isToday && s != null && e != null && nowMin >= s && nowMin < e
-    val dur = if (s != null && e != null) e - s else null
-    val (num, cap) = when {
-        st == Status.P -> "P" to "Present"
-        st == Status.A -> "A" to "Absent"
-        st == Status.C -> "C" to "Cancelled"
-        st == Status.D -> "D" to "Duty leave"
-        live -> ((e ?: nowMin) - nowMin).toString() to "min left \u00b7 on now"
-        isToday && s != null && nowMin < s -> {
-            val m = s - nowMin
-            if (m < 100) m.toString() to "min to start" else String.format(Locale.US, "%.1f", m / 60.0) to "hours to start"
-        }
-        dur != null -> dur.toString() to if (isToday) "min class \u00b7 over" else "min class"
-        else -> item.w.toString() to "attendance"
+    val pct = stat?.pct
+    val txt = if (pct == null) "--" else String.format(Locale.US, "%.1f", pct)
+    val status = when {
+        st == Status.P -> "Present"
+        st == Status.A -> "Absent"
+        st == Status.C -> "Cancelled"
+        st == Status.D -> "Duty leave"
+        live -> "On now \u00b7 ${inText((e ?: nowMin) - nowMin)} left"
+        isToday && s != null && nowMin < s -> "Starts in ${inText(s - nowMin)}"
+        isToday && e != null -> "Class over"
+        else -> null
     }
     val tag = subject?.code?.takeIf { it.isNotBlank() } ?: if (subject?.kind == SubjectKind.LAB) "LAB" else "LECTURE"
     val shape = RoundedCornerShape(30.dp)
     val canMark = !isFuture
+    val low = stat != null && pct != null && pct < stat.target
 
     Column(
-        Modifier.fillMaxWidth().height(246.dp).clip(shape)
+        Modifier.fillMaxWidth().height(290.dp).clip(shape)
             .background(Brush.linearGradient(listOf(top, bottom)))
             .drawBehind {
-                for (i in 1..4) drawCircle(White.copy(alpha = 0.06f), size.width * 0.14f * i, Offset(size.width * 0.78f, size.height * 0.36f), style = Stroke(1.dp.toPx()))
+                for (i in 1..4) drawCircle(White.copy(alpha = 0.06f), size.width * 0.14f * i, Offset(size.width * 0.78f, size.height * 0.3f), style = Stroke(1.dp.toPx()))
             }
             .padding(18.dp),
         verticalArrangement = Arrangement.SpaceBetween,
@@ -232,9 +175,19 @@ private fun ClassCard(vm: KecViewModel, date: LocalDate, item: PlanItem, subject
             }
         }
         Column {
-            DotText(num, White, 5.dp, Modifier.then(if (live) Modifier.pulse(true, 0.7f) else Modifier))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                BigNumber(txt, White, 5.dp, Modifier.weight(1f), unit = "%")
+                if (status != null) {
+                    Text(
+                        status, Modifier.glass(if (live) 0.3f else 0.18f).padding(horizontal = 10.dp, vertical = 5.dp).then(if (live) Modifier.pulse(true, 0.7f) else Modifier),
+                        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp), color = White, maxLines = 1,
+                    )
+                }
+            }
             Spacer(Modifier.height(6.dp))
-            Text(cap.uppercase(), style = MaterialTheme.typography.labelSmall, color = White.copy(alpha = 0.72f))
+            Text("THIS SUBJECT\u2019S ATTENDANCE" + if (stat != null && stat.tot > 0) " \u00b7 ${stat.att}/${stat.tot}" else "", style = MaterialTheme.typography.labelSmall, color = White.copy(alpha = 0.72f))
+            Spacer(Modifier.height(8.dp))
+            TickBar((pct ?: 0.0).toFloat() / 100f, White, marker = (stat?.target ?: 75) / 100f, height = 16.dp, ticks = 48)
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(subject?.name ?: "Deleted subject", style = MaterialTheme.typography.titleLarge, color = White, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -244,6 +197,17 @@ private fun ClassCard(vm: KecViewModel, date: LocalDate, item: PlanItem, subject
                 if (item.w > 1) "${item.w} attendance" else null,
             ).joinToString(" \u00b7 ")
             if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = White.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (st == null && canMark && stat != null) {
+                val miss = Core.whatIf(stat.att, stat.tot, 0, item.w)
+                val att = Core.whatIf(stat.att, stat.tot, item.w, 0)
+                val missBad = miss != null && miss < stat.target
+                Text(
+                    "Present \u2192 ${Core.fmtPct(att)}   \u00b7   Absent \u2192 ${Core.fmtPct(miss)}",
+                    style = MaterialTheme.typography.labelMedium, color = if (missBad) Color(0xFFFFC9C9) else White.copy(alpha = 0.85f),
+                )
+            } else if (low) {
+                Text("Below your ${stat?.target}% target", style = MaterialTheme.typography.labelMedium, color = Color(0xFFFFC9C9))
+            }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(

@@ -58,6 +58,11 @@ fun HubSheet(vm: KecViewModel, dismiss: () -> Unit) {
             { i -> vm.setSettings { it.copy(theme = if (i == 0) ThemeMode.LIGHT else ThemeMode.AMOLED) } },
             icons = listOf(KIcons.Sun, KIcons.Moon),
         )
+        Text("NUMBER STYLE", style = MaterialTheme.typography.labelSmall, color = c.ink2)
+        SegmentedControl(
+            listOf("LED dots", "Bold serif"), if (s.serifDigits) 1 else 0,
+            { i -> vm.setSettings { it.copy(serifDigits = i == 1) } },
+        )
         SwitchRow("I stay in a hostel", "Shows the Mess tab: mess days, fees and menu", s.hostel) { v -> vm.setSettings { it.copy(hostel = v) } }
         MenuItem(KIcons.Info, "About KEC", "Version, credits", { vm.sheet = Sheet.About }, trailing = KIcons.Right)
     }

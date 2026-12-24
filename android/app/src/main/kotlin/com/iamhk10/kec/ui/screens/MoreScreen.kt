@@ -114,6 +114,13 @@ fun MoreScreen(vm: KecViewModel, today: LocalDate) {
                     ) { if (on) Icon(KIcons.Check, null, Modifier.size(18.dp), tint = c.onAcc) }
                 }
             }
+            Spacer(Modifier.height(12.dp))
+            Text("BIG NUMBERS", style = MaterialTheme.typography.labelSmall, color = c.ink2)
+            Spacer(Modifier.height(8.dp))
+            SegmentedControl(
+                listOf("LED dots", "Bold serif"), if (s.serifDigits) 1 else 0,
+                { i -> vm.setSettings { it.copy(serifDigits = i == 1) } },
+            )
             SwitchRow("Animations", "Ring, sheet and card motion", s.anim) { v -> vm.setSettings { it.copy(anim = v) } }
             SwitchRow("Haptics", "A light tap when you mark a class", s.haptics) { v -> vm.setSettings { it.copy(haptics = v) } }
             SwitchRow("24-hour time", "Show 13:30 instead of 1:30 PM", s.h24) { v -> vm.setSettings { it.copy(h24 = v) } }

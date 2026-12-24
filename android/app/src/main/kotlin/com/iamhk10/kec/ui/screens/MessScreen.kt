@@ -286,7 +286,7 @@ private fun MessHero(vm: KecViewModel, sum: Mess.Summary?, today: LocalDate) {
         } else {
             val left = sum.remaining.coerceAtLeast(0)
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                DotText(left.toString(), if (sum.remaining <= 0) Color(0xFFFFA8A8) else white, 6.dp)
+                BigNumber(left.toString(), if (sum.remaining <= 0) Color(0xFFFFA8A8) else white, 6.dp)
                 Text("days left", style = MaterialTheme.typography.labelMedium, color = dim, modifier = Modifier.padding(bottom = 2.dp))
             }
             Spacer(Modifier.height(12.dp))

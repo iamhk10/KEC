@@ -59,6 +59,8 @@ data class Settings(
     val templateId: String = "",
     /** Hostel student: shows the Mess tab (meals, leave, fees). */
     val hostel: Boolean = false,
+    /** Big numbers as bold serif text instead of LED dots. */
+    val serifDigits: Boolean = false,
     /** Days with no mess mark count as "ate" (so only exceptions need to be noted). */
     val messAssumeAte: Boolean = true,
     /** Whether official holidays / medical leave / personal leave use up paid mess days. All off = they extend the cover. */

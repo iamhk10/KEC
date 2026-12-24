@@ -308,8 +308,6 @@ private fun DayPage(vm: KecViewModel, date: LocalDate, today: LocalDate) {
             }
         }
 
-        if (plan.working) item(key = "daily") { DailyProgressCard(vm, date, today, plan) }
-
         if (plan.holiday.isEmpty() && plan.items.isNotEmpty()) item(key = "carousel") { ClassCarousel(vm, date, today, plan.items, isFuture) }
 
         if (plan.holiday.isNotEmpty()) {
@@ -797,9 +795,9 @@ private fun HolidayCard(vm: KecViewModel, date: LocalDate, name: String) {
     }
 }
 
+/** Biometric attendance: only a record of the DAYS you punched at the college machine. It is separate from class attendance. */
 @Composable
 private fun BioCard(vm: KecViewModel, date: LocalDate, isFuture: Boolean) {
-    val c = KecTheme.c
     val db = vm.db
     val bio = db.records[date]?.bio
     val h24 = db.settings.h24
@@ -807,23 +805,54 @@ private fun BioCard(vm: KecViewModel, date: LocalDate, isFuture: Boolean) {
     val stat = remember(db) { Core.bioStat(db) }
     val cur: Status? = when (bio?.present) { true -> Status.P; false -> Status.A; null -> null }
     fun setBio(b: Bio?) = vm.guardFirstMark { vm.commit(Core.setBio(vm.db, date, b)) }
-    KCard(Modifier.fillMaxWidth(), accent = if (cur == Status.P) c.ok else if (cur == Status.A) c.bad else null, padding = PaddingValues(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(40.dp).clip(CircleShape).background(c.accSoft), contentAlignment = Alignment.Center) {
-                Icon(KIcons.Fingerprint, null, Modifier.size(24.dp).pulse(cur == null && !isFuture, 0.45f), tint = if (cur == Status.A) c.bad else if (cur == Status.P) c.ok else c.acc)
+    val white = Color.White
+    val shape = RoundedCornerShape(30.dp)
+    val pct = stat.pct
+    Column(
+        Modifier.fillMaxWidth().clip(shape)
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF339AF0), Color(0xFF1864AB), Color(0xFF0B2545))))
+            .drawBehind {
+                for (i in 1..4) drawCircle(white.copy(alpha = 0.05f), size.width * 0.13f * i, Offset(size.width * 0.85f, size.height * 0.3f), style = Stroke(1.dp.toPx()))
             }
+            .padding(20.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(34.dp).clip(CircleShape).background(white.copy(alpha = 0.18f)).border(1.dp, white.copy(alpha = 0.22f), CircleShape), contentAlignment = Alignment.Center) {
+                Icon(KIcons.Fingerprint, null, Modifier.size(20.dp).pulse(cur == null && !isFuture, 0.5f), tint = white)
+            }
+            Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("Biometric attendance", style = MaterialTheme.typography.titleSmall, color = c.ink)
-                Text(
-                    if (stat.total == 0) "College punch record \u2014 tracked separately" else "${Core.fmtPct(stat.pct)} \u00b7 ${stat.present}/${stat.total} days \u00b7 " + adviceText(stat.advice).replaceFirstChar { it.lowercase() },
-                    style = MaterialTheme.typography.bodySmall, color = c.ink3, maxLines = 2,
-                )
+                Text("Biometric attendance", style = MaterialTheme.typography.titleSmall, color = white)
+                Text("Days you punched at the machine \u2014 separate from class attendance", style = MaterialTheme.typography.labelSmall, color = white.copy(alpha = 0.72f), maxLines = 2)
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(16.dp))
+        BigNumber(if (pct == null) "--" else String.format(java.util.Locale.US, "%.1f", pct), white, 5.dp, unit = "%")
+        Spacer(Modifier.height(6.dp))
+        Text(
+            if (stat.total == 0) "NO DAYS RECORDED YET" else "${stat.present} DAYS PUNCHED \u00b7 ${stat.absent} MISSED",
+            style = MaterialTheme.typography.labelSmall, color = white.copy(alpha = 0.72f),
+        )
+        Spacer(Modifier.height(8.dp))
+        TickBar((pct ?: 0.0).toFloat() / 100f, white, marker = stat.target / 100f, height = 16.dp, ticks = 48)
+        Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Stamp("Punched", Status.P, cur, !isFuture, Modifier.weight(1f)) { haptic(false); setBio(if (cur == Status.P) null else Bio(true, bio?.inAt, bio?.outAt)) }
-            Stamp("Missed", Status.A, cur, !isFuture, Modifier.weight(1f)) { haptic(false); setBio(if (cur == Status.A) null else Bio(false, null, null)) }
+            listOf(Triple("Punched", Status.P, KIcons.Check), Triple("Missed", Status.A, KIcons.X)).forEach { (label, code, icon) ->
+                val on = cur == code
+                Row(
+                    Modifier.weight(1f).height(46.dp).clip(CircleShape)
+                        .background(white.copy(alpha = if (on) 0.34f else 0.16f)).border(1.dp, white.copy(alpha = if (on) 0.6f else 0.22f), CircleShape)
+                        .bounceClick(!isFuture) {
+                            haptic(false)
+                            setBio(if (on) null else if (code == Status.P) Bio(true, bio?.inAt, bio?.outAt) else Bio(false, null, null))
+                        },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+                ) {
+                    Icon(icon, null, Modifier.size(18.dp), tint = white.copy(alpha = if (isFuture) 0.5f else 1f))
+                    Spacer(Modifier.width(7.dp))
+                    Text(label, style = MaterialTheme.typography.labelLarge, color = white.copy(alpha = if (isFuture) 0.5f else 1f))
+                }
+            }
         }
         AnimatedVisibility(cur == Status.P) {
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

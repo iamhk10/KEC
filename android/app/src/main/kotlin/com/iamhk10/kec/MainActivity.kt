@@ -106,7 +106,7 @@ private fun KecRoot(vm: KecViewModel, activity: ComponentActivity) {
     }
 
     KecApp(s.theme, s.accent) {
-        CompositionLocalProvider(LocalAnim provides s.anim, LocalHaptics provides s.haptics) {
+        CompositionLocalProvider(LocalAnim provides s.anim, LocalHaptics provides s.haptics, com.iamhk10.kec.ui.components.LocalSerifDigits provides s.serifDigits) {
             val c = KecTheme.c
             BackHandler(enabled = vm.tab != Tab.TODAY && vm.sheet == null && vm.confirm == null) { vm.tab = Tab.TODAY }
 

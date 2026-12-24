@@ -1,10 +1,19 @@
 package com.iamhk10.kec.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -79,5 +88,24 @@ fun TickBar(fraction: Float, color: Color, modifier: Modifier = Modifier, ticks:
         }
         val hx = (size.width * f).coerceIn(w, size.width - w)
         drawLine(color, Offset(hx, 0f), Offset(hx, size.height), strokeWidth = w * 2.1f, cap = StrokeCap.Round)
+    }
+}
+
+/** Whether big numbers are drawn as bold serif text (user setting) instead of LED dots. */
+val LocalSerifDigits = compositionLocalOf { false }
+
+/** A big number in the user's chosen style: LED dots, or bold serif text. [unit] (e.g. "%") is drawn smaller next to it. */
+@Composable
+fun BigNumber(text: String, color: Color, dot: Dp = 5.dp, modifier: Modifier = Modifier, unit: String? = null) {
+    if (LocalSerifDigits.current) {
+        Row(modifier, verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(text, color = color, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Black, fontSize = (dot.value * 9.5f).sp, lineHeight = (dot.value * 10.5f).sp, maxLines = 1)
+            if (unit != null) Text(unit, color = color.copy(alpha = 0.85f), fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = (dot.value * 4.5f).sp, modifier = Modifier.padding(bottom = (dot.value * 1.2f).dp))
+        }
+    } else {
+        Row(modifier, verticalAlignment = Alignment.Bottom) {
+            DotText(text, color, dot)
+            if (unit != null) DotText(unit, color.copy(alpha = 0.85f), dot * 0.55f, Modifier.padding(start = dot * 1.5f, bottom = dot * 0.4f))
+        }
     }
 }

@@ -149,4 +149,10 @@ class MessTest {
         assertSame(fixed, Core.uniqueColors(fixed))
         assertEquals(Core.SUBJECT_COLORS[1], Core.nextColor(Db(subjects = listOf(Subject("a", "A", color = Core.SUBJECT_COLORS[0])))))
     }
+
+    @Test fun serifDigitsSettingSurvivesBackup() {
+        val db = Db(settings = Settings(serifDigits = true))
+        assertTrue(Backup.sanitize(Backup.toJson(db)).settings.serifDigits)
+        assertFalse(Backup.sanitize(Backup.toJson(Db())).settings.serifDigits)
+    }
 }
