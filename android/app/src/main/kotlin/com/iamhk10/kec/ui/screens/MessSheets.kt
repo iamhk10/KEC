@@ -36,6 +36,8 @@ import com.iamhk10.kec.KecViewModel
 import com.iamhk10.kec.Sheet
 import com.iamhk10.kec.core.Backup
 import com.iamhk10.kec.core.Core
+import com.iamhk10.kec.core.Dish
+import androidx.compose.foundation.layout.PaddingValues
 import com.iamhk10.kec.core.FeeKind
 import com.iamhk10.kec.core.FeePayment
 import com.iamhk10.kec.core.Mess
