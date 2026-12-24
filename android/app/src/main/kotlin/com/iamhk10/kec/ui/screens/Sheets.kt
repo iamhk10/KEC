@@ -80,6 +80,7 @@ fun SheetHost(vm: KecViewModel, today: LocalDate) {
         is Sheet.MessDay -> MessDaySheet(vm, sh.date, today, dismiss)
         Sheet.MessRange -> MessRangeSheet(vm, today, dismiss)
         Sheet.MessMenu -> MessMenuSheet(vm, today, dismiss)
+        Sheet.Hub -> HubSheet(vm, dismiss)
     }
     ConfirmHost(vm)
 }

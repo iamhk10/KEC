@@ -141,6 +141,12 @@ object Mess {
 
     fun menuFor(db: Db, dayIndex: Int): MessMenuDay = db.menu[dayIndex] ?: MessMenuDay()
 
+    fun mealOf(m: MessMenuDay, meal: Int): String = when (meal) { 0 -> m.breakfast; 1 -> m.lunch; 2 -> m.snacks; else -> m.dinner }
+
+    fun withMeal(m: MessMenuDay, meal: Int, text: String): MessMenuDay = when (meal) {
+        0 -> m.copy(breakfast = text); 1 -> m.copy(lunch = text); 2 -> m.copy(snacks = text); else -> m.copy(dinner = text)
+    }
+
     fun withMenu(db: Db, dayIndex: Int, day: MessMenuDay): Db =
         db.copy(menu = if (day.isEmpty) db.menu - dayIndex else db.menu + (dayIndex to day))
 

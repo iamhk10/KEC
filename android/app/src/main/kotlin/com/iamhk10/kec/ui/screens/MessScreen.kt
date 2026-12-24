@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -53,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import com.iamhk10.kec.KecViewModel
 import com.iamhk10.kec.Sheet
 import com.iamhk10.kec.Tab
+import com.iamhk10.kec.core.Dish
 import com.iamhk10.kec.core.FeeKind
 import com.iamhk10.kec.core.FeePayment
 import com.iamhk10.kec.core.Mess
@@ -64,6 +66,7 @@ import com.iamhk10.kec.ui.dateLong
 import com.iamhk10.kec.ui.dateMid
 import com.iamhk10.kec.ui.dateShort
 import com.iamhk10.kec.ui.plural
+import com.iamhk10.kec.ui.timeRange
 import com.iamhk10.kec.ui.theme.KecTheme
 import java.time.LocalDate
 import java.time.LocalTime
@@ -109,25 +112,23 @@ internal fun feeIcon(k: FeeKind): ImageVector = when (k) {
     FeeKind.OTHER -> KIcons.Receipt
 }
 
-internal class Meal(val name: String, val time: String, val icon: ImageVector, val pick: (MessMenuDay) -> String)
+internal class Meal(val name: String, val icon: ImageVector, val color: Color, val pick: (MessMenuDay) -> String)
 
 internal val MEALS: List<Meal> = listOf(
-    Meal("Breakfast", "7:30 \u2013 9:00 AM", KIcons.Cup) { it.breakfast },
-    Meal("Lunch", "12:30 \u2013 2:00 PM", KIcons.Lunch) { it.lunch },
-    Meal("Snacks", "5:00 \u2013 6:00 PM", KIcons.Cookie) { it.snacks },
-    Meal("Dinner", "7:30 \u2013 9:00 PM", KIcons.Moon) { it.dinner },
+    Meal("Breakfast", KIcons.Cup, Color(0xFFF59F00)) { it.breakfast },
+    Meal("Lunch", KIcons.Lunch, Color(0xFFE8590C)) { it.lunch },
+    Meal("Snacks", KIcons.Cookie, Color(0xFFAE3EC9)) { it.snacks },
+    Meal("Dinner", KIcons.Moon, Color(0xFF4263EB)) { it.dinner },
 )
 
 internal val WEEK = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
 
-internal fun mealNow(t: LocalTime): Int {
-    val m = t.hour * 60 + t.minute
-    return when {
-        m < 9 * 60 + 15 -> 0
-        m < 14 * 60 + 15 -> 1
-        m < 18 * 60 + 15 -> 2
-        else -> 3
-    }
+internal fun nowMinutes(): Int = LocalTime.now().let { it.hour * 60 + it.minute }
+
+internal fun openMenuEditor(vm: KecViewModel, day: Int, meal: Int) {
+    vm.menuDay = day
+    vm.menuMeal = meal
+    vm.sheet = Sheet.MessMenu
 }
 
 private fun dueWhen(n: Int): String = when {
@@ -183,6 +184,8 @@ fun MessScreen(vm: KecViewModel, today: LocalDate) {
         item { Box(Modifier.padding(horizontal = 20.dp).staggerIn(3)) { MessCalendar(vm, sum, today) } }
 
         item { Box(Modifier.padding(horizontal = 20.dp).staggerIn(4)) { MenuCard(vm, today) } }
+
+        item { Box(Modifier.padding(horizontal = 20.dp).staggerIn(5)) { WeekGrid(vm, today) } }
 
         item { Box(Modifier.padding(horizontal = 20.dp).staggerIn(5)) { FeesSection(vm) } }
 
@@ -248,29 +251,31 @@ private fun SteamBowl(size: Dp, tint: Color, accent: Color) {
 
 @Composable
 private fun MessHero(vm: KecViewModel, sum: Mess.Summary?, today: LocalDate) {
-    val c = KecTheme.c
-    val shape = RoundedCornerShape(28.dp)
+    val white = Color.White
+    val dim = Color.White.copy(alpha = 0.75f)
+    val shape = RoundedCornerShape(30.dp)
     Column(
-        Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(shape).background(c.hero)
-            .then(if (c.dark) Modifier.border(1.dp, c.line, shape) else Modifier).padding(20.dp),
+        Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(shape)
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFF59F00), Color(0xFFC2410C), Color(0xFF431407))))
+            .drawBehind {
+                for (i in 1..4) drawCircle(Color.White.copy(alpha = 0.05f), size.width * 0.13f * i, Offset(size.width * 0.86f, size.height * 0.28f), style = Stroke(1.dp.toPx()))
+            }
+            .padding(20.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            SteamBowl(88.dp, c.heroFg, c.gold)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            SteamBowl(80.dp, white, Color(0xFFFFD43B))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.width(18.dp).height(2.dp).background(c.gold))
-                    Text(if (sum == null) "MESS" else "MESS PAID TILL", style = MaterialTheme.typography.labelSmall, color = c.heroDim)
-                }
+                Text(if (sum == null) "MESS" else "MESS PAID TILL", style = MaterialTheme.typography.labelSmall, color = dim)
                 if (sum == null) {
-                    Text("No payment yet", style = MaterialTheme.typography.titleLarge, color = c.heroFg)
-                    Text("Add the mess fee you paid and KEC counts your days and tells you when the next one is due.", style = MaterialTheme.typography.bodySmall, color = c.heroDim)
+                    Text("No payment yet", style = MaterialTheme.typography.titleLarge, color = white)
+                    Text("Add the mess fee you paid. KEC counts your days and tells you when the next one is due.", style = MaterialTheme.typography.bodySmall, color = dim)
                 } else {
-                    Text(sum.coveredUntil?.let { dateLong(it) } ?: "Beyond 4 years", style = MaterialTheme.typography.titleLarge, color = c.heroFg)
+                    Text(sum.coveredUntil?.let { dateLong(it) } ?: "Beyond 4 years", style = MaterialTheme.typography.titleLarge, color = white)
                     val due = sum.dueOn
                     val n = sum.daysToDue
                     Text(
                         if (due != null && n != null) "Next payment: ${dateShort(due)} ${due.year} (${dueWhen(n)})" else "Next payment: not needed soon",
-                        style = MaterialTheme.typography.bodySmall, color = c.heroDim,
+                        style = MaterialTheme.typography.bodySmall, color = dim,
                     )
                 }
             }
@@ -279,15 +284,17 @@ private fun MessHero(vm: KecViewModel, sum: Mess.Summary?, today: LocalDate) {
         if (sum == null) {
             KButton("Add mess payment", { vm.sheet = Sheet.Fee(null, FeeKind.MESS) }, Modifier.fillMaxWidth(), BtnKind.PRIMARY, KIcons.Plus)
         } else {
-            val f = animatedFloat(sum.usedFraction, 900).coerceIn(0f, 1f)
-            Box(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(c.heroSoft)) {
-                Box(Modifier.fillMaxHeight().fillMaxWidth(f).clip(CircleShape).background(if (sum.state == Mess.State.DUE) c.bad else c.gold))
+            val left = sum.remaining.coerceAtLeast(0)
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                DotText(left.toString(), if (sum.remaining <= 0) Color(0xFFFFA8A8) else white, 6.dp)
+                Text("days left", style = MaterialTheme.typography.labelMedium, color = dim, modifier = Modifier.padding(bottom = 2.dp))
             }
             Spacer(Modifier.height(12.dp))
+            TickBar(sum.usedFraction, white)
+            Spacer(Modifier.height(6.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                HeroNum("Used", sum.usedDays, c.heroFg)
-                HeroNum("Paid", sum.paidDays, c.heroFg)
-                HeroNum("Left", sum.remaining.coerceAtLeast(0), if (sum.remaining <= 0) c.bad else c.gold)
+                Text("${sum.usedDays} used", style = MaterialTheme.typography.labelMedium, color = dim)
+                Text("${sum.paidDays} paid", style = MaterialTheme.typography.labelMedium, color = dim)
             }
         }
     }
@@ -455,52 +462,56 @@ private fun MessCalendar(vm: KecViewModel, sum: Mess.Summary?, today: LocalDate)
 
 // ====================================================================== menu
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MenuCard(vm: KecViewModel, today: LocalDate) {
     val c = KecTheme.c
+    val st = vm.db.settings
+    val times = Mess.times(st)
     val todayIdx = Mess.dayIndex(today)
     var view by remember { mutableStateOf(todayIdx) }
-    val now = remember { LocalTime.now() }
-    val nowMeal = mealNow(now)
+    val nowMeal = Mess.mealAt(times, nowMinutes())
     val menu = Mess.menuFor(vm.db, view)
     Column {
-        SectionTitle("Mess menu", trailing = { KIconButton(KIcons.Edit, "Edit menu", { vm.sheet = Sheet.MessMenu }, size = 34.dp) })
-        KCard(Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                WEEK.forEachIndexed { i, name ->
-                    val on = i == view
-                    Box(
-                        Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(12.dp))
-                            .background(if (on) c.acc else c.surface2)
-                            .border(1.dp, if (on) c.acc else if (i == todayIdx) c.acc.copy(alpha = 0.6f) else c.line, RoundedCornerShape(12.dp))
-                            .bounceClick { view = i },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(name.take(2), style = MaterialTheme.typography.labelMedium, color = if (on) c.onAcc else c.ink2, maxLines = 1)
-                    }
-                }
+        SectionTitle("Mess menu", trailing = { KButton("Edit", { openMenuEditor(vm, view, -1) }, kind = BtnKind.TONAL, icon = KIcons.Edit, small = true) })
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            WEEK.forEachIndexed { i, name ->
+                val on = i == view
+                Box(
+                    Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(14.dp))
+                        .background(if (on) c.ink else c.surface)
+                        .border(1.dp, if (on) c.ink else if (i == todayIdx) c.acc.copy(alpha = 0.7f) else c.line, RoundedCornerShape(14.dp))
+                        .bounceClick { view = i },
+                    contentAlignment = Alignment.Center,
+                ) { Text(name, style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp), color = if (on) c.bg else c.ink2, maxLines = 1) }
             }
-            Spacer(Modifier.height(12.dp))
-            if (menu.isEmpty) {
-                EmptyMenu(vm)
-            } else {
-                MEALS.forEachIndexed { i, meal ->
-                    val live = view == todayIdx && i == nowMeal
-                    val text = meal.pick(menu)
-                    Row(
-                        Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(16.dp))
-                            .background(if (live) c.accSoft else Color.Transparent).padding(horizontal = 10.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Icon(meal.icon, null, Modifier.size(24.dp).then(if (live) Modifier.bob(2.dp) else Modifier), tint = if (live) c.acc else c.ink2)
+        }
+        Spacer(Modifier.height(10.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            MEALS.forEachIndexed { i, meal ->
+                val live = view == todayIdx && i == nowMeal
+                val dishes = Dish.split(meal.pick(menu))
+                KCard(
+                    Modifier.fillMaxWidth().bounceClick { openMenuEditor(vm, view, i) },
+                    accent = if (live) meal.color else null, padding = PaddingValues(14.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(Modifier.size(36.dp).clip(CircleShape).background(meal.color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                            Icon(meal.icon, null, Modifier.size(20.dp).then(if (live) Modifier.bob(2.dp) else Modifier), tint = meal.color)
+                        }
                         Column(Modifier.weight(1f)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(meal.name, style = MaterialTheme.typography.titleSmall, color = c.ink)
-                                if (live) KChip("Now", Tone.ACC)
-                            }
-                            Text(meal.time, style = MaterialTheme.typography.labelSmall, color = c.ink3)
-                            Text(text.ifBlank { "Not set" }, style = MaterialTheme.typography.bodyMedium, color = if (text.isBlank()) c.ink3 else c.ink2)
+                            Text(meal.name, style = MaterialTheme.typography.titleSmall, color = c.ink)
+                            Text(timeRange(times[i].first, times[i].second, st.h24), style = MaterialTheme.typography.labelSmall, color = c.ink3)
+                        }
+                        if (live) KChip("Now", Tone.ACC)
+                        Icon(KIcons.Edit, null, Modifier.size(16.dp), tint = c.ink3)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    if (dishes.isEmpty()) {
+                        Text("Tap to add what is served", style = MaterialTheme.typography.bodySmall, color = c.ink3)
+                    } else {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            dishes.forEach { DishChip(it) }
                         }
                     }
                 }
@@ -509,14 +520,47 @@ private fun MenuCard(vm: KecViewModel, today: LocalDate) {
     }
 }
 
+/** The whole week at a glance: one row per day, one column per meal. Tap a cell to edit it. */
 @Composable
-private fun EmptyMenu(vm: KecViewModel) {
+private fun WeekGrid(vm: KecViewModel, today: LocalDate) {
     val c = KecTheme.c
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(KIcons.Cup, null, Modifier.size(34.dp).bob(), tint = c.acc)
-        Text("No menu for this day", style = MaterialTheme.typography.titleSmall, color = c.ink)
-        Text("Write what your mess serves, meal by meal, so you always know what is coming.", style = MaterialTheme.typography.bodySmall, color = c.ink3, textAlign = TextAlign.Center)
-        KButton("Set up menu", { vm.sheet = Sheet.MessMenu }, kind = BtnKind.TONAL, icon = KIcons.Edit, small = true)
+    val todayIdx = Mess.dayIndex(today)
+    Column {
+        SectionTitle("Weekly timetable")
+        KCard(Modifier.fillMaxWidth(), padding = PaddingValues(10.dp)) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(40.dp))
+                MEALS.forEach { m ->
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(m.icon, m.name, Modifier.size(18.dp), tint = m.color)
+                        Text(m.name.take(5), style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = c.ink3, maxLines = 1)
+                    }
+                }
+            }
+            for (d in 0..6) {
+                val menu = Mess.menuFor(vm.db, d)
+                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(WEEK[d], Modifier.width(40.dp), style = MaterialTheme.typography.labelMedium, color = if (d == todayIdx) c.acc else c.ink2)
+                    MEALS.forEachIndexed { i, m ->
+                        val dishes = Dish.split(m.pick(menu))
+                        Box(
+                            Modifier.weight(1f).padding(horizontal = 2.dp).height(42.dp).clip(RoundedCornerShape(12.dp))
+                                .background(m.color.copy(alpha = if (dishes.isEmpty()) 0.05f else 0.12f))
+                                .then(if (d == todayIdx) Modifier.border(1.dp, m.color.copy(alpha = 0.55f), RoundedCornerShape(12.dp)) else Modifier)
+                                .bounceClick { openMenuEditor(vm, d, i) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (dishes.isEmpty()) Icon(KIcons.Plus, null, Modifier.size(14.dp), tint = c.ink3.copy(alpha = 0.6f))
+                            else Row(horizontalArrangement = Arrangement.spacedBy(1.dp), verticalAlignment = Alignment.CenterVertically) {
+                                dishes.take(3).forEach { DishIcon(Dish.kindOf(it), 17.dp) }
+                                if (dishes.size > 3) Text("+${dishes.size - 3}", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = c.ink2)
+                            }
+                        }
+                    }
+                }
+            }
+            Text("Tap any box to change what is served. Dish pictures follow the name you type.", style = MaterialTheme.typography.bodySmall, color = c.ink3, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
+        }
     }
 }
 
@@ -585,28 +629,40 @@ fun MessTodayCard(vm: KecViewModel, date: LocalDate) {
     val today = LocalDate.now()
     val sum = remember(db) { Mess.summary(db, today) }
     val st = db.messDays[date] ?: sum?.let { Mess.statusOn(db, date, today, it.start) }
-    val isToday = date == today
-    val idx = if (isToday) mealNow(remember { LocalTime.now() }) else 1
+    val times = Mess.times(db.settings)
+    val idx = if (date == today) Mess.mealAt(times, nowMinutes()) else 1
     val meal = MEALS[idx]
-    val dish = meal.pick(Mess.menuFor(db, Mess.dayIndex(date)))
+    val dishes = Dish.split(meal.pick(Mess.menuFor(db, Mess.dayIndex(date))))
     val warn = sum != null && (sum.state == Mess.State.SOON || sum.state == Mess.State.DUE)
     KCard(Modifier.fillMaxWidth().bounceClick { vm.tab = Tab.MESS }, accent = if (warn) toneColor(if (sum?.state == Mess.State.DUE) Tone.BAD else Tone.WARN) else null, padding = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(40.dp).clip(CircleShape).background(c.accSoft), contentAlignment = Alignment.Center) {
-                Icon(KIcons.Mess, null, Modifier.size(24.dp).bob(2.dp), tint = c.acc)
+            Box(Modifier.size(40.dp).clip(CircleShape).background(meal.color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                Icon(meal.icon, null, Modifier.size(22.dp).bob(2.dp), tint = meal.color)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Mess \u00b7 ${st?.label ?: "not marked"}", style = MaterialTheme.typography.titleSmall, color = c.ink)
                 Text(
-                    if (dish.isBlank()) "${meal.name}: menu not set" else "${meal.name}: $dish",
-                    style = MaterialTheme.typography.bodySmall, color = c.ink3, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    "${meal.name} \u00b7 " + timeRange(times[idx].first, times[idx].second, db.settings.h24),
+                    style = MaterialTheme.typography.bodySmall, color = c.ink3, maxLines = 1,
                 )
-                if (warn && sum != null) {
-                    val n = sum.daysToDue ?: 0
-                    Text(if (n > 0) "Next payment due ${dueWhen(n)}" else "Mess payment due now", style = MaterialTheme.typography.labelMedium, color = toneColor(if (n > 0) Tone.WARN else Tone.BAD))
-                }
             }
             Icon(KIcons.Right, null, Modifier.size(18.dp), tint = c.ink3)
+        }
+        if (dishes.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                dishes.take(5).forEach { d ->
+                    Box(Modifier.size(34.dp).clip(CircleShape).background(c.surface2), contentAlignment = Alignment.Center) { DishIcon(Dish.kindOf(d), 24.dp) }
+                }
+                if (dishes.size > 5) Text("+${dishes.size - 5}", style = MaterialTheme.typography.labelMedium, color = c.ink3)
+            }
+            Text(dishes.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = c.ink2, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+        } else {
+            Text("Menu not set \u2014 tap to open the Mess tab", style = MaterialTheme.typography.bodySmall, color = c.ink3, modifier = Modifier.padding(top = 8.dp))
+        }
+        if (warn && sum != null) {
+            val n = sum.daysToDue ?: 0
+            Text(if (n > 0) "Next payment due ${dueWhen(n)}" else "Mess payment due now", style = MaterialTheme.typography.labelMedium, color = toneColor(if (n > 0) Tone.WARN else Tone.BAD), modifier = Modifier.padding(top = 8.dp))
         }
     }
 }

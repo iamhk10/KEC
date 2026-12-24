@@ -62,11 +62,7 @@ fun ScreenHeader(vm: KecViewModel, title: String, subtitle: String? = null, trai
             Text(title, style = MaterialTheme.typography.headlineLarge.copy(fontSize = 32.sp, lineHeight = 38.sp), color = c.heroFg)
         }
         trailing?.invoke()
-        KIconButton(
-            if (c.dark) KIcons.Sun else KIcons.Moon, "Switch theme",
-            { vm.setSettings { it.copy(theme = if (it.theme == ThemeMode.AMOLED) ThemeMode.LIGHT else ThemeMode.AMOLED) } },
-            tint = c.heroFg,
-        )
+        HubButton(vm, c.heroFg, Modifier.padding(end = 6.dp))
     }
 }
 

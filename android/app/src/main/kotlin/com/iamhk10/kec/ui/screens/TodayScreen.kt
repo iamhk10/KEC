@@ -189,36 +189,9 @@ private fun Hero(vm: KecViewModel, today: LocalDate) {
                     }
                 }
             }
-            Box(Modifier.bounceClick { vm.tab = Tab.STATS }) {
-                Ring(o.pct, o.target, 78.dp, 8.dp, track = c.heroSoft, fill = c.heroFg, textColor = c.heroFg, numberSize = 17)
-            }
-            KIconButton(
-                if (c.dark) KIcons.Sun else KIcons.Moon, "Switch theme",
-                { vm.setSettings { it.copy(theme = if (it.theme == ThemeMode.AMOLED) ThemeMode.LIGHT else ThemeMode.AMOLED) } },
-                tint = c.heroFg,
-            )
+            HubButton(vm, c.heroFg)
         }
-        Spacer(Modifier.height(12.dp))
-        val a = o.advice
-        val marked = plan.items.count { it.st != null }
-        val streak = remember(db, today) { Core.streak(db, today) }
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 22.dp).clip(RoundedCornerShape(18.dp)).background(c.heroSoft).padding(vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            HeroStat(
-                when (a.state) {
-                    AdviceState.NONE -> "\u2014"
-                    AdviceState.LOW -> a.need?.toString() ?: "\u2014"
-                    else -> a.bunk.toString()
-                },
-                if (a.state == AdviceState.LOW) "to recover" else "can skip", Modifier.weight(1f),
-            )
-            HeroDivider()
-            HeroStat(streak.toString(), if (streak == 1) "day streak" else "day streak", Modifier.weight(1f))
-            HeroDivider()
-            HeroStat(if (plan.items.isEmpty()) "\u2014" else "$marked/${plan.items.size}", "marked", Modifier.weight(1f))
-        }
+        Spacer(Modifier.height(6.dp))
         DateRibbon(vm, today)
     }
 }
@@ -334,6 +307,10 @@ private fun DayPage(vm: KecViewModel, date: LocalDate, today: LocalDate) {
                 )
             }
         }
+
+        if (plan.working) item(key = "daily") { DailyProgressCard(vm, date, today, plan) }
+
+        if (plan.holiday.isEmpty() && plan.items.isNotEmpty()) item(key = "carousel") { ClassCarousel(vm, date, today, plan.items, isFuture) }
 
         if (plan.holiday.isNotEmpty()) {
             item(key = "holiday") { HolidayCard(vm, date, plan.holiday) }

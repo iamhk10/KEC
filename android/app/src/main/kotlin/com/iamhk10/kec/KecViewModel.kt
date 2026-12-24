@@ -28,7 +28,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 enum class Tab(val label: String, val title: String, val dock: String = label) {
-    TODAY("Today", "Today"),
+    TODAY("Today", "Today", "Home"),
     TIMETABLE("Timetable", "Timetable", "Table"),
     STATS("Stats", "Subjects"),
     CALC("Calc", "Bunk & recovery"),
@@ -62,6 +62,7 @@ sealed interface Sheet {
     data class MessDay(val date: LocalDate) : Sheet
     data object MessRange : Sheet
     data object MessMenu : Sheet
+    data object Hub : Sheet
 }
 
 data class ConfirmRequest(
@@ -75,7 +76,7 @@ data class ConfirmRequest(
 class KecViewModel(private val app: Application) : AndroidViewModel(app) {
     private val store = Store(app)
 
-    var db by mutableStateOf(store.load())
+    var db by mutableStateOf(Core.uniqueColors(store.load()))
         private set
 
     var tab by mutableStateOf(Tab.TODAY)
@@ -90,6 +91,9 @@ class KecViewModel(private val app: Application) : AndroidViewModel(app) {
     var manualTot by mutableStateOf("")
     var manualTarget by mutableStateOf(75)
     var plannerDate by mutableStateOf(LocalDate.now().plusDays(1))
+    /** Day (0 = Sunday) and meal (0..3) the menu editor opens on. */
+    var menuDay by mutableStateOf(LocalDate.now().let { Mess.dayIndex(it) })
+    var menuMeal by mutableStateOf(-1)
     var messMonth by mutableStateOf(LocalDate.now().withDayOfMonth(1))
     var sheet by mutableStateOf<Sheet?>(null)
     var confirm by mutableStateOf<ConfirmRequest?>(null)
@@ -175,9 +179,10 @@ class KecViewModel(private val app: Application) : AndroidViewModel(app) {
 
     /** A user data edit: remembers the previous state so it can be undone. */
     fun commit(next: Db) {
-        if (next == db) return
+        val fixed = Core.uniqueColors(next)
+        if (fixed == db) return
         prev = db
-        db = next
+        db = fixed
         persist()
     }
 
@@ -185,7 +190,7 @@ class KecViewModel(private val app: Application) : AndroidViewModel(app) {
 
     /** Settings-style change: saved, but not part of Undo. */
     fun silent(next: Db) {
-        db = next
+        db = Core.uniqueColors(next)
         persist()
     }
 
@@ -200,7 +205,7 @@ class KecViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun replaceAll(next: Db) {
         prev = db
-        db = next
+        db = Core.uniqueColors(next)
         manualTarget = next.settings.target
         persist()
     }

@@ -1,6 +1,14 @@
 package com.iamhk10.kec.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -177,51 +185,104 @@ fun MessRangeSheet(vm: KecViewModel, today: LocalDate, dismiss: () -> Unit) {
 
 // ====================================================================== menu editor
 
+private val SUGGEST = listOf(
+    "Paneer sabzi", "Chicken curry", "Fish curry", "Egg curry", "Roti", "Puri", "Paratha", "Jeera rice", "Dal fry", "Dal chawal",
+    "Chole", "Chhote bhature", "Aloo sabzi", "Mix veg", "Samosa", "Poha", "Idli sambar", "Tea", "Milk", "Sweet", "Salad", "Curd", "Noodles", "Bread butter",
+)
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MessMenuSheet(vm: KecViewModel, today: LocalDate, dismiss: () -> Unit) {
     val c = KecTheme.c
-    var day by remember { mutableStateOf(Mess.dayIndex(today)) }
-    KSheet("Mess menu", dismiss, footer = { close -> KButton("Done", close, Modifier.fillMaxWidth(), BtnKind.PRIMARY) }) {
+    var day by remember { mutableStateOf(vm.menuDay.coerceIn(0, 6)) }
+    val focus = remember { vm.menuMeal }
+    KSheet("Mess timetable", dismiss, footer = { close -> KButton("Done", close, Modifier.fillMaxWidth(), BtnKind.PRIMARY, KIcons.Check) }) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             WEEK.forEachIndexed { i, name ->
                 val on = i == day
                 val filled = !Mess.menuFor(vm.db, i).isEmpty
                 Box(
-                    Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(12.dp))
-                        .background(if (on) c.acc else c.surface2)
-                        .border(1.dp, if (on) c.acc else if (filled) c.ok.copy(alpha = 0.7f) else c.line, RoundedCornerShape(12.dp))
+                    Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(14.dp))
+                        .background(if (on) c.ink else c.surface2)
+                        .border(1.dp, if (on) c.ink else if (filled) c.ok.copy(alpha = 0.7f) else c.line, RoundedCornerShape(14.dp))
                         .bounceClick { day = i },
                     contentAlignment = Alignment.Center,
-                ) { Text(name.take(2), style = MaterialTheme.typography.labelMedium, color = if (on) c.onAcc else c.ink2, maxLines = 1) }
+                ) { Text(name, style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.sp), color = if (on) c.bg else c.ink2, maxLines = 1) }
             }
         }
-        Text("${com.iamhk10.kec.core.Core.DAY_NAMES[day]} \u2014 write the dishes, separated by commas.", style = MaterialTheme.typography.bodySmall, color = c.ink3)
-
-        val m0 = remember(day) { Mess.menuFor(vm.db, day) }
-        var b by remember(day) { mutableStateOf(m0.breakfast) }
-        var l by remember(day) { mutableStateOf(m0.lunch) }
-        var s by remember(day) { mutableStateOf(m0.snacks) }
-        var d by remember(day) { mutableStateOf(m0.dinner) }
-        fun save(nb: String = b, nl: String = l, ns: String = s, nd: String = d) {
-            vm.silent(Mess.withMenu(vm.db, day, MessMenuDay(nb.trim(), nl.trim(), ns.trim(), nd.trim())))
-        }
-        KTextField(b, { v -> b = v.take(120); save(nb = b) }, "Breakfast \u00b7 7:30 \u2013 9:00 AM", singleLine = false, minLines = 2)
-        KTextField(l, { v -> l = v.take(120); save(nl = l) }, "Lunch \u00b7 12:30 \u2013 2:00 PM", singleLine = false, minLines = 2)
-        KTextField(s, { v -> s = v.take(120); save(ns = s) }, "Snacks \u00b7 5:00 \u2013 6:00 PM", singleLine = false, minLines = 2)
-        KTextField(d, { v -> d = v.take(120); save(nd = d) }, "Dinner \u00b7 7:30 \u2013 9:00 PM", singleLine = false, minLines = 2)
+        Text(
+            "${Core.DAY_NAMES[day]}. Type a dish and add it \u2014 the picture and veg / non-veg mark appear by themselves (paneer, chicken, fish, puri, roti, dal chawal, bhature...).",
+            style = MaterialTheme.typography.bodySmall, color = c.ink3,
+        )
+        MEALS.forEachIndexed { i, meal -> MealEditor(vm, day, i, meal, focus == i) }
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            KButton("Copy to all days", {
-                vm.ask(ConfirmRequest("Copy to all days?", "Every day of the week gets this menu. Menus you wrote for other days are replaced.", "Copy") {
-                    val cur = MessMenuDay(b.trim(), l.trim(), s.trim(), d.trim())
+            KButton("Copy day to all days", {
+                vm.ask(ConfirmRequest("Copy to all days?", "Every day of the week gets this day's menu. Menus you wrote for other days are replaced.", "Copy") {
+                    val cur = Mess.menuFor(vm.db, day)
                     vm.silent(vm.db.copy(menu = if (cur.isEmpty) emptyMap() else (0..6).associateWith { cur }))
                     vm.toast("Menu copied to all days")
                 })
             }, Modifier.weight(1f), BtnKind.OUTLINE, KIcons.Copy, small = true)
-            KButton("Clear day", {
-                b = ""; l = ""; s = ""; d = ""
-                vm.silent(Mess.withMenu(vm.db, day, MessMenuDay()))
-            }, Modifier.weight(1f), BtnKind.DANGER_OUTLINE, KIcons.Trash, small = true)
+            KButton("Clear day", { vm.silent(Mess.withMenu(vm.db, day, MessMenuDay())) }, Modifier.weight(1f), BtnKind.DANGER_OUTLINE, KIcons.Trash, small = true)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MealEditor(vm: KecViewModel, day: Int, i: Int, meal: Meal, highlight: Boolean) {
+    val c = KecTheme.c
+    val st = vm.db.settings
+    val times = Mess.times(st)
+    val (from, to) = times[i]
+    val dishes = Dish.split(Mess.mealOf(Mess.menuFor(vm.db, day), i))
+    var text by remember(day, i) { mutableStateOf("") }
+
+    fun write(list: List<String>) {
+        vm.silent(Mess.withMenu(vm.db, day, Mess.withMeal(Mess.menuFor(vm.db, day), i, Dish.join(list))))
+    }
+    fun add(name: String) {
+        val n = name.trim().take(40)
+        if (n.isEmpty() || dishes.any { it.equals(n, ignoreCase = true) }) return
+        write(dishes + n)
+    }
+    fun setTimes(a: Int, b: Int) {
+        val list = times.toMutableList()
+        list[i] = a to b
+        vm.setSettings { it.copy(messTimes = Mess.encodeTimes(list)) }
+    }
+
+    KCard(Modifier.fillMaxWidth(), inset = !highlight, accent = if (highlight) meal.color else null, padding = PaddingValues(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.size(34.dp).clip(CircleShape).background(meal.color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                Icon(meal.icon, null, Modifier.size(19.dp), tint = meal.color)
+            }
+            Text(meal.name, style = MaterialTheme.typography.titleSmall, color = c.ink, modifier = Modifier.weight(1f))
+            Text("${dishes.size} ${if (dishes.size == 1) "dish" else "dishes"}", style = MaterialTheme.typography.labelSmall, color = c.ink3)
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            TimeField("From", from, st.h24, { v -> setTimes(v, if (v >= to) minOf(1440, v + 30) else to) }, Modifier.weight(1f))
+            TimeField("To", to, st.h24, { v -> if (v > from) setTimes(from, v) }, Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(10.dp))
+        if (dishes.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                dishes.forEachIndexed { k, d -> DishChip(d, onRemove = { write(dishes.filterIndexed { idx, _ -> idx != k }) }) }
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            KTextField(text, { v -> text = v.replace("\n", " ").take(40) }, "Add a dish", Modifier.weight(1f), placeholder = "e.g. Matar paneer")
+            Box(
+                Modifier.size(52.dp).clip(CircleShape).background(meal.color).bounceClick { add(text); text = "" },
+                contentAlignment = Alignment.Center,
+            ) { Icon(KIcons.Plus, "Add dish", Modifier.size(22.dp), tint = Color.White) }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            SUGGEST.filter { s -> dishes.none { it.equals(s, ignoreCase = true) } }.forEach { s -> DishChip(s, onClick = { add(s) }) }
         }
     }
 }

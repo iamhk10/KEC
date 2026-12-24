@@ -149,29 +149,27 @@ private fun iconFor(t: Tab): ImageVector = when (t) {
 private fun Dock(vm: KecViewModel, modifier: Modifier) {
     val c = KecTheme.c
     val haptic = rememberHaptic()
+    val tabs = listOf(Tab.TODAY, Tab.MESS, Tab.TIMETABLE).filter { it != Tab.MESS || vm.db.settings.hostel }
     Row(
-        modifier.navigationBarsPadding().padding(bottom = 12.dp)
-            .shadow(if (c.dark) 0.dp else 14.dp, CircleShape, ambientColor = c.ink.copy(alpha = 0.3f), spotColor = c.ink.copy(alpha = 0.3f))
+        modifier.navigationBarsPadding().padding(bottom = 14.dp)
+            .shadow(if (c.dark) 0.dp else 16.dp, CircleShape, ambientColor = c.ink.copy(alpha = 0.3f), spotColor = c.ink.copy(alpha = 0.3f))
             .clip(CircleShape).background(c.surface).border(1.dp, c.line2, CircleShape)
-            .padding(6.dp).animateContentSize(),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+            .padding(7.dp).animateContentSize(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val tabs = Tab.entries.filter { it != Tab.MESS || vm.db.settings.hostel }
-        val tight = tabs.size > 6
         tabs.forEach { t ->
             val on = t == vm.tab
-            val bg by animateColorAsState(if (on) c.acc else androidx.compose.ui.graphics.Color.Transparent, animSpec(220), label = "dock-bg")
-            val fg by animateColorAsState(if (on) c.onAcc else c.ink2, animSpec(220), label = "dock-fg")
-            Row(
-                Modifier.clip(CircleShape).background(bg)
-                    .bounceClick { haptic(false); vm.tab = t }
-                    .padding(horizontal = if (on) (if (tight) 10.dp else 13.dp) else (if (tight) 7.dp else 10.dp), vertical = 11.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (tight) 5.dp else 7.dp),
+            val bg by animateColorAsState(if (on) c.ink else c.surface2, animSpec(240), label = "dock-bg")
+            val fg by animateColorAsState(if (on) c.bg else c.ink2, animSpec(240), label = "dock-fg")
+            val corner by androidx.compose.animation.core.animateDpAsState(if (on) 18.dp else 27.dp, label = "dock-r")
+            Box(
+                Modifier.size(54.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(corner)).background(bg)
+                    .then(if (on) Modifier else Modifier.border(1.dp, c.line, androidx.compose.foundation.shape.RoundedCornerShape(corner)))
+                    .bounceClick { haptic(false); vm.tab = t },
+                contentAlignment = Alignment.Center,
             ) {
-                Icon(iconFor(t), t.label, Modifier.size(if (tight) 21.dp else 22.dp), tint = fg)
-                if (on) Text(t.dock, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1)
+                Icon(iconFor(t), t.dock, Modifier.size(24.dp), tint = fg)
             }
         }
     }
